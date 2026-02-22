@@ -3,7 +3,10 @@ server:
 
 spring:
   config:
-    import: optional:file:.env[.properties]
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:bot/.env[.properties]
+
   application:
     name: bot
 
