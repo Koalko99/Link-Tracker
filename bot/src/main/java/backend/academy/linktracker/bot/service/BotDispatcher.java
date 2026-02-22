@@ -2,7 +2,6 @@ package backend.academy.linktracker.bot.service;
 
 import backend.academy.linktracker.bot.commands.Command;
 import backend.academy.linktracker.bot.commands.UnknownCommand;
-
 import com.pengrad.telegrambot.model.Update;
 import java.util.List;
 import java.util.Map;
@@ -30,14 +29,10 @@ public class BotDispatcher {
 
         String text = update.message().text().strip();
 
-        return commandMap
-                .getOrDefault(text, unknownCommand)
-                .handle(update);
+        return commandMap.getOrDefault(text, unknownCommand).handle(update);
     }
 
     public List<Command> getCommands() {
-        return commandMap.values()
-                         .stream()
-                         .toList();
+        return commandMap.values().stream().toList();
     }
 }

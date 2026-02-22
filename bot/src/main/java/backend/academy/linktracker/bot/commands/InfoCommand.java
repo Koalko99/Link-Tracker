@@ -1,14 +1,13 @@
 package backend.academy.linktracker.bot.commands;
 
+import com.pengrad.telegrambot.model.Update;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-
-import com.pengrad.telegrambot.model.Update;
 
 @Component
 @Order(2)
 public class InfoCommand implements Command {
-    
+
     @Override
     public String name() {
         return "/info";
@@ -23,5 +22,4 @@ public class InfoCommand implements Command {
     public String handle(Update update) {
         return "Я telegram бот, который пока ничего не умеет :)";
     }
-
 }
