@@ -1,5 +1,6 @@
 package backend.academy.linktracker.bot.service;
 
+import backend.academy.linktracker.bot.commands.Command;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.UpdatesListener;
 import com.pengrad.telegrambot.model.BotCommand;
@@ -11,7 +12,10 @@ import jakarta.annotation.PreDestroy;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -20,24 +24,35 @@ import org.springframework.stereotype.Service;
 public class TelegramService {
 
     private final TelegramBot telegramBot;
+    private final BotDispatcher dispatcher;
 
-    public TelegramService(TelegramBot bot) {
-        telegramBot = bot;
+    public TelegramService(TelegramBot telegramBot,
+                           BotDispatcher dispatcher) {
+        this.telegramBot = telegramBot;
+        this.dispatcher = dispatcher;
     }
 
     @PostConstruct
     public void init() {
 
-        BotCommand[] commands = new BotCommand[] {
-            new BotCommand("/start", "Запуск бота"),
-            new BotCommand("/help", "Доступные команды"),
-            new BotCommand("/info", "Информация о боте")
-        };
+        List<Command> commands = dispatcher.getCommands().stream()
+            .sorted((c1, c2) -> {
+                Order o1 = AnnotationUtils.findAnnotation(c1.getClass(), Order.class);
+                Order o2 = AnnotationUtils.findAnnotation(c2.getClass(), Order.class);
+                int v1 = (o1 != null) ? o1.value() : 0;
+                int v2 = (o2 != null) ? o2.value() : 0;
+                return Integer.compare(v1, v2);
+            })
+            .toList();
 
+        BotCommand[] botCommands = commands.stream()
+                .map(c -> new BotCommand(c.name(), c.description()))
+                .toArray(BotCommand[]::new);
+
+        telegramBot.execute(new SetMyCommands(botCommands));
         telegramBot.setUpdatesListener(this::processUpdates);
-        telegramBot.execute(new SetMyCommands(commands));
 
-        log.info("Start Telegram Bot");
+        log.info("Telegram Bot was started");
     }
 
     @PreDestroy
@@ -48,32 +63,29 @@ public class TelegramService {
 
     private int processUpdates(List<Update> updates) {
 
-        updates.forEach(update -> CompletableFuture.runAsync(() -> handleUpdate(update)));
+        updates.forEach(update ->
+                CompletableFuture.runAsync(() -> handleUpdate(update)));
 
         return UpdatesListener.CONFIRMED_UPDATES_ALL;
     }
 
     private void handleUpdate(Update update) {
-        if (update.message() == null || update.message().text() == null) {
+
+        if (update.message() == null) {
             return;
         }
 
-        long id = update.message().chat().id();
-        String message = update.message().text();
-        String response = "";
-        String logInfo =
-                "User " + update.message().chat().username() + " (tgId:" + id + ") send message \"" + message + "\"";
+        long chatId = update.message().chat().id();
+        String username = update.message().chat().username();
+        String text = update.message().text();
 
-        log.info(logInfo);
+        log.info("Message from user={} tgId={} text={}",
+                username, chatId, text);
 
-        response = switch (message) {
-            case "/start" -> "Добро пожаловать! Используйте /help, чтобы посмотреть доступные команды.";
-            case "/help" ->
-                "Список команд:\n\n/start — запуск бота\n/help — доступные команды\n/info — информация о боте";
-            case "/info" -> "Я telegram бот, который пока ничего не умеет :)";
-            default -> "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.";
-        };
+        String response = dispatcher.dispatch(update);
 
-        telegramBot.execute(new SendMessage(id, response));
+        if (response != null) {
+            telegramBot.execute(new SendMessage(chatId, response));
+        }
     }
 }
