@@ -98,10 +98,14 @@ public class ScrapperController {
     }
 
     private static boolean isValidUrl(String url) {
+        if (url == null) {
+            return false;
+        }
+
         try {
             URI uri = new URI(url);
             return uri.getScheme() != null && uri.getHost() != null;
-        } catch (URISyntaxException | NullPointerException e) {
+        } catch (URISyntaxException e) {
             return false;
         }
     }
