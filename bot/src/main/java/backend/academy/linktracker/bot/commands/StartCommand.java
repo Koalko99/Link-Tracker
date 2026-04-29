@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(1)
 public class StartCommand implements Command {
-
     @Override
     public String name() {
         return "/start";

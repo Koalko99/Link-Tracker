@@ -1,14 +1,15 @@
 package backend.academy.linktracker.bot.commands;
 
 import com.pengrad.telegrambot.model.Update;
+import java.util.Comparator;
 import java.util.List;
+import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
 @Order(3)
 public class HelpCommand implements Command {
-
     private final List<Command> commands;
 
     public HelpCommand(List<Command> commands) {
@@ -29,17 +30,19 @@ public class HelpCommand implements Command {
     public String handle(Update update) {
         StringBuilder builder = new StringBuilder("Список команд:\n\n");
 
-        for (Command command : commands) {
-            if (!command.name().equals("unknown")) {
-                builder.append(command.name())
-                        .append(" — ")
+        commands.stream()
+                .filter(command -> !command.name().equals("unknown"))
+                .sorted(Comparator.comparingInt(HelpCommand::order))
+                .forEach(command -> builder.append(command.name())
+                        .append(" - ")
                         .append(command.description())
-                        .append("\n");
-            }
-        }
-
-        builder.append(name()).append(" — ").append(description()).append("\n");
+                        .append("\n"));
 
         return builder.toString();
+    }
+
+    private static int order(Command command) {
+        Order order = AnnotationUtils.findAnnotation(command.getClass(), Order.class);
+        return order == null ? 0 : order.value();
     }
 }

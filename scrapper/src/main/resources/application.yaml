@@ -4,10 +4,22 @@ server:
 spring:
   application:
     name: scrapper
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:scrapper/.env[.properties]
+
+bot:
+  use-grpc: ${BOT_USE_GRPC:false}
+  grpc:
+    address: ${BOT_GRPC_ADDRESS:localhost:9090}
 
 app:
+  scheduler:
+    interval: PT30S
+  bot-api-url: http://localhost:8080
   stackoverflow:
-    key: ${STACKOVERFLOW_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
-    access-token: ${STACKOVERFLOW_ACCESS_KEY} # Use env variable. DO NOT KEEP TOKEN HERE
+    key: ${STACKOVERFLOW_KEY:} # Use env variable. DO NOT KEEP TOKEN HERE
+    access-token: ${STACKOVERFLOW_ACCESS_KEY:} # Use env variable. DO NOT KEEP TOKEN HERE
   github:
-    token: ${GITHUB_TOKEN} # Use env variable. DO NOT KEEP TOKEN HERE
+    token: ${GITHUB_TOKEN:} # Use env variable. DO NOT KEEP TOKEN HERE

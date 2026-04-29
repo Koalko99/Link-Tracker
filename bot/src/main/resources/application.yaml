@@ -11,6 +11,9 @@ spring:
     name: bot
 
 app:
+  scrapper-api-url: http://localhost:8081
+  grpc:
+    port: ${BOT_GRPC_PORT:9090}
   telegram:
     url: https://api.telegram.org/bot
     token: ${TELEGRAM_TOKEN} # Use env variable. DO NOT KEEP TOKEN HERE

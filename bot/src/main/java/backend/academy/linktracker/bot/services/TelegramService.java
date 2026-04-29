@@ -1,4 +1,4 @@
-package backend.academy.linktracker.bot.service;
+package backend.academy.linktracker.bot.services;
 
 import backend.academy.linktracker.bot.commands.Command;
 import com.pengrad.telegrambot.TelegramBot;

@@ -1,0 +1,7 @@
+package backend.academy.linktracker.bot.dto;
+
+public enum UserState {
+    FREE,
+    WAITING_URL,
+    WAITING_TAGS
+}

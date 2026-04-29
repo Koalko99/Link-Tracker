@@ -5,7 +5,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class UnknownCommand implements Command {
-
     @Override
     public String name() {
         return "unknown";

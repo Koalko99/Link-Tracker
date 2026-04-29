@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Order(2)
 public class InfoCommand implements Command {
-
     @Override
     public String name() {
         return "/info";
@@ -20,6 +19,6 @@ public class InfoCommand implements Command {
 
     @Override
     public String handle(Update update) {
-        return "Я telegram бот, который пока ничего не умеет :)";
+        return "Я Telegram-бот для отслеживания обновлений по ссылкам.";
     }
 }

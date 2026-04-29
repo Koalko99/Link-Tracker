@@ -5,7 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import backend.academy.linktracker.bot.commands.Command;
-import backend.academy.linktracker.bot.service.BotDispatcher;
+import backend.academy.linktracker.bot.services.BotDispatcher;
+
 import com.pengrad.telegrambot.model.Chat;
 import com.pengrad.telegrambot.model.Message;
 import com.pengrad.telegrambot.model.Update;
