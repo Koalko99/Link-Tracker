@@ -1,9 +1,9 @@
 package backend.academy.linktracker.scrapper.repository;
 
 import backend.academy.linktracker.scrapper.model.Link;
-import org.springframework.stereotype.Repository;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Repository;
 
 @Repository
 public class LinkRepository {
@@ -16,7 +16,8 @@ public class LinkRepository {
 
     public Link addLink(Long chatId, String url, List<String> tags, List<String> filters) {
         Link link = new Link(url, tags, filters);
-        links.computeIfAbsent(chatId, k -> Collections.synchronizedList(new ArrayList<>())).add(link);
+        links.computeIfAbsent(chatId, k -> Collections.synchronizedList(new ArrayList<>()))
+                .add(link);
         return link;
     }
 
@@ -28,20 +29,22 @@ public class LinkRepository {
         if (url == null || url.isEmpty()) {
             return false;
         }
-        
+
         List<Link> chatLinks = links.get(chatId);
-        
+
         if (chatLinks == null) {
             return false;
         }
-        
+
         return chatLinks.stream().anyMatch(link -> link.getUrl().equals(url));
     }
 
     public Optional<Link> removeLink(Long chatId, String url) {
         List<Link> chatLinks = links.get(chatId);
         if (chatLinks != null) {
-            Optional<Link> link = chatLinks.stream().filter(value -> value.getUrl().equals(url)).findFirst();
+            Optional<Link> link = chatLinks.stream()
+                    .filter(value -> value.getUrl().equals(url))
+                    .findFirst();
             link.ifPresent(chatLinks::remove);
             return link;
         }

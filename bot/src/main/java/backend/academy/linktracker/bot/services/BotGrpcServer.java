@@ -55,9 +55,8 @@ public class BotGrpcServer {
 
         @Override
         public void sendUpdate(LinkUpdateRequest request, StreamObserver<Empty> responseObserver) {
-            String description = request.getDescription().isBlank()
-                    ? "Обнаружено обновление по ссылке"
-                    : request.getDescription();
+            String description =
+                    request.getDescription().isBlank() ? "Обнаружено обновление по ссылке" : request.getDescription();
             String message = description + ": " + request.getUrl();
 
             for (Long chatId : request.getTgChatIdsList()) {

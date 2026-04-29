@@ -54,7 +54,11 @@ public class StackOverflowPollerService {
         } catch (WebClientResponseException e) {
             log.warn("stackoverflow_poll_failed chatId={} url={} status={}", chatId, link.getUrl(), e.getStatusCode());
         } catch (WebClientRequestException e) {
-            log.warn("stackoverflow_poll_request_failed chatId={} url={} error={}", chatId, link.getUrl(), e.getMessage());
+            log.warn(
+                    "stackoverflow_poll_request_failed chatId={} url={} error={}",
+                    chatId,
+                    link.getUrl(),
+                    e.getMessage());
         }
     }
 

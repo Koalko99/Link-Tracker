@@ -135,8 +135,7 @@ class ScrapperControllerTest {
                   "tags": ["work", "docs"],
                   "filters": []
                 }
-                """
-                .formatted(url);
+                """.formatted(url);
     }
 
     private static String removeLinkJson(String url) {
@@ -144,7 +143,6 @@ class ScrapperControllerTest {
                 {
                   "link": "%s"
                 }
-                """
-                .formatted(url);
+                """.formatted(url);
     }
 }

@@ -13,7 +13,8 @@ public class StackOverflowClient {
     private final String accessToken;
 
     public StackOverflowClient(StackoverflowProperties properties) {
-        this.client = WebClient.builder().baseUrl("https://api.stackexchange.com/2.3").build();
+        this.client =
+                WebClient.builder().baseUrl("https://api.stackexchange.com/2.3").build();
         this.key = properties.getKey();
         this.accessToken = properties.getAccessToken();
     }
@@ -21,7 +22,8 @@ public class StackOverflowClient {
     public String fetchLastUpdated(String questionId) {
         StackOverflowQuestionsResponse response = client.get()
                 .uri(uriBuilder -> {
-                    var builder = uriBuilder.path("/questions/{id}")
+                    var builder = uriBuilder
+                            .path("/questions/{id}")
                             .queryParam("site", "stackoverflow")
                             .queryParam("filter", "default");
                     if (key != null && !key.isBlank()) {
@@ -44,5 +46,6 @@ public class StackOverflowClient {
 
     public record StackOverflowQuestionsResponse(List<StackOverflowQuestionResponse> items) {}
 
-    public record StackOverflowQuestionResponse(@JsonProperty("last_activity_date") long lastActivityDate) {}
+    public record StackOverflowQuestionResponse(
+            @JsonProperty("last_activity_date") long lastActivityDate) {}
 }

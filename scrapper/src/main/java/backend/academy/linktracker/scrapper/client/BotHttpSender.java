@@ -16,22 +16,24 @@ public class BotHttpSender {
     }
 
     public void send(LinkUpdate dto) {
-        webClient.post()
-            .uri("/updates")
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(dto)
-            .retrieve()
-            .toBodilessEntity()
-            .block();
+        webClient
+                .post()
+                .uri("/updates")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(dto)
+                .retrieve()
+                .toBodilessEntity()
+                .block();
     }
 
     public Mono<Void> sendAsync(LinkUpdate dto) {
-        return webClient.post()
-            .uri("/updates")
-            .contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(dto)
-            .retrieve()
-            .toBodilessEntity()
-            .then();
+        return webClient
+                .post()
+                .uri("/updates")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(dto)
+                .retrieve()
+                .toBodilessEntity()
+                .then();
     }
 }

@@ -27,9 +27,11 @@ public class GitHubClient {
         if (token != null && !token.isBlank()) {
             request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         }
-        GitHubRepositoryResponse response = request.retrieve().bodyToMono(GitHubRepositoryResponse.class).block();
+        GitHubRepositoryResponse response =
+                request.retrieve().bodyToMono(GitHubRepositoryResponse.class).block();
         return response == null ? "" : response.pushedAt();
     }
 
-    public record GitHubRepositoryResponse(@JsonProperty("pushed_at") String pushedAt) {}
+    public record GitHubRepositoryResponse(
+            @JsonProperty("pushed_at") String pushedAt) {}
 }

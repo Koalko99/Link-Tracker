@@ -1,12 +1,11 @@
 package backend.academy.linktracker.bot.services;
 
-import java.util.List;
-import java.util.Map;
-import java.util.ArrayList;
-import java.util.concurrent.ConcurrentHashMap;
-
 import backend.academy.linktracker.bot.dto.TrackData;
 import backend.academy.linktracker.bot.dto.UserState;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -40,12 +39,11 @@ public class UserStateService {
 
     public TrackData getTrackData(long uid) throws Exception {
         TrackData row = trackData.get(uid);
-        
+
         if (row == null || row.url() == null || row.url().isBlank()) {
             throw new Exception("User input session is active and empty");
         }
 
         return row;
     }
-
 }

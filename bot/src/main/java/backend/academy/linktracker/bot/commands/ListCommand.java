@@ -35,9 +35,7 @@ public class ListCommand implements Command {
                 .toList();
 
         if (links.isEmpty()) {
-            return tag == null
-                    ? "У вас нет отслеживаемых ссылок"
-                    : "У вас нет отслеживаемых ссылок с тегом: " + tag;
+            return tag == null ? "У вас нет отслеживаемых ссылок" : "У вас нет отслеживаемых ссылок с тегом: " + tag;
         }
 
         StringBuilder builder = new StringBuilder("Отслеживаемые вами ссылки:\n\n");

@@ -52,8 +52,9 @@ public class ScrapperController {
             return error("Чат не существует", HttpStatus.NOT_FOUND);
         }
 
-        List<LinkResponse> links =
-                linkRepo.getLinks(chatId).stream().map(ScrapperController::toResponse).toList();
+        List<LinkResponse> links = linkRepo.getLinks(chatId).stream()
+                .map(ScrapperController::toResponse)
+                .toList();
         return ResponseEntity.ok(new ListLinksResponse(links, links.size()));
     }
 
@@ -83,8 +84,7 @@ public class ScrapperController {
             return error("Некорректная ссылка", HttpStatus.BAD_REQUEST);
         }
 
-        return linkRepo
-                .removeLink(chatId, request.link())
+        return linkRepo.removeLink(chatId, request.link())
                 .<ResponseEntity<?>>map(link -> ResponseEntity.ok(toResponse(link)))
                 .orElseGet(() -> error("Ссылка не найдена", HttpStatus.NOT_FOUND));
     }
