@@ -1,0 +1,11 @@
+.git
+.idea
+.vscode
+.m2
+target
+**/target
+*.iml
+*.iws
+*.ipr
+.env
+**/.env
