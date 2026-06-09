@@ -13,8 +13,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
-import org.springframework.core.annotation.AnnotationUtils;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -34,13 +32,7 @@ public class TelegramService {
     public void init() {
 
         List<Command> commands = dispatcher.getCommands().stream()
-                .sorted((c1, c2) -> {
-                    Order o1 = AnnotationUtils.findAnnotation(c1.getClass(), Order.class);
-                    Order o2 = AnnotationUtils.findAnnotation(c2.getClass(), Order.class);
-                    int v1 = (o1 != null) ? o1.value() : 0;
-                    int v2 = (o2 != null) ? o2.value() : 0;
-                    return Integer.compare(v1, v2);
-                })
+                .sorted((c1, c2) -> Integer.compare(c1.order(), c2.order()))
                 .toList();
 
         BotCommand[] botCommands = commands.stream()
