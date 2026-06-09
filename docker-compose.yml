@@ -1,0 +1,69 @@
+services:
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: bot
+    environment:
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
+      APP_SCRAPPER_API_URL: http://scrapper:8081
+      BOT_GRPC_PORT: ${BOT_GRPC_PORT:-9090}
+    ports:
+      - "8080:8080"
+      - "${BOT_GRPC_PORT:-9090}:${BOT_GRPC_PORT:-9090}"
+    depends_on:
+      scrapper:
+        condition: service_started
+
+  scrapper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: scrapper
+    environment:
+      SCRAPPER_DB_URL: jdbc:postgresql://postgres:5432/${SCRAPPER_DB_NAME:-link_tracker}
+      SCRAPPER_DB_USERNAME: ${SCRAPPER_DB_USERNAME:-postgres}
+      SCRAPPER_DB_PASSWORD: ${SCRAPPER_DB_PASSWORD:-postgres}
+      APP_ACCESS_TYPE: ${APP_ACCESS_TYPE:-SQL}
+      APP_BOT_API_URL: http://bot:8080
+      BOT_USE_GRPC: ${BOT_USE_GRPC:-false}
+      BOT_GRPC_ADDRESS: bot:${BOT_GRPC_PORT:-9090}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      STACKOVERFLOW_KEY: ${STACKOVERFLOW_KEY:-}
+      STACKOVERFLOW_ACCESS_KEY: ${STACKOVERFLOW_ACCESS_KEY:-}
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODULE: ai-agent
+    ports:
+      - "8082:8082"
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: link-tracker-postgres
+    environment:
+      POSTGRES_DB: ${SCRAPPER_DB_NAME:-link_tracker}
+      POSTGRES_USER: ${SCRAPPER_DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${SCRAPPER_DB_PASSWORD:-postgres}
+    ports:
+      - "2345:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SCRAPPER_DB_USERNAME:-postgres} -d ${SCRAPPER_DB_NAME:-link_tracker}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
