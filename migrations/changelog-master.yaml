@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-init
+      author: koalko
+      sqlFile:
+        path: migrations/001-init.sql
+        relativeToChangelogFile: false
