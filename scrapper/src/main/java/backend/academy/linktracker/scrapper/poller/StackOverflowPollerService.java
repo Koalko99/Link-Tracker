@@ -2,63 +2,80 @@ package backend.academy.linktracker.scrapper.poller;
 
 import backend.academy.linktracker.scrapper.client.StackOverflowClient;
 import backend.academy.linktracker.scrapper.model.Link;
-import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import java.net.URI;
+import java.time.Instant;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClientRequestException;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 @Slf4j
 @Service
-public class StackOverflowPollerService {
+public class StackOverflowPollerService implements LinkUpdateHandler {
     private final StackOverflowClient stackOverflowClient;
-    private final LinkRepository linkRepository;
-    private final LinkUpdateNotifier notifier;
 
-    public StackOverflowPollerService(
-            StackOverflowClient stackOverflowClient, LinkRepository linkRepository, LinkUpdateNotifier notifier) {
+    public StackOverflowPollerService(StackOverflowClient stackOverflowClient) {
         this.stackOverflowClient = stackOverflowClient;
-        this.linkRepository = linkRepository;
-        this.notifier = notifier;
     }
 
-    @Scheduled(fixedDelayString = "${app.scheduler.interval:PT30S}")
-    public void pollStackOverflow() {
-        for (Long chatId : linkRepository.getAllChatIds()) {
-            for (Link link : linkRepository.getLinks(chatId)) {
-                String questionId = parseQuestionId(link.getUrl());
-                if (questionId == null) {
-                    continue;
-                }
-                pollLink(chatId, link, questionId);
-            }
+    @Override
+    public boolean supports(String url) {
+        return parseQuestionId(url) != null;
+    }
+
+    @Override
+    public PollingResult poll(Link link) {
+        String questionId = parseQuestionId(link.getUrl());
+        if (questionId == null) {
+            return new PollingResult(link.getLastUpdated(), List.of());
         }
+        StackOverflowClient.StackOverflowQuestionResponse question = stackOverflowClient.fetchQuestion(questionId);
+        String title = question == null
+                ? "StackOverflow question"
+                : UpdateText.fallback(question.title(), "StackOverflow question");
+        List<LinkUpdateEvent> fetchedEvents = collectEvents(questionId, title);
+        return PollingResult.fromEvents(fetchedEvents, link.getLastUpdated(), StackOverflowPollerService::parseCursor);
     }
 
-    private void pollLink(Long chatId, Link link, String questionId) {
+    private List<LinkUpdateEvent> collectEvents(String questionId, String title) {
+        List<LinkUpdateEvent> answers = stackOverflowClient.fetchAnswers(questionId).stream()
+                .map(answer -> new LinkUpdateEvent(
+                        UpdateSource.STACK_OVERFLOW,
+                        "Answer",
+                        title,
+                        answer.owner() == null
+                                ? "unknown"
+                                : UpdateText.fallback(answer.owner().displayName(), "unknown"),
+                        Instant.ofEpochSecond(answer.creationDate()),
+                        UpdateText.preview(answer.body())))
+                .toList();
+        List<LinkUpdateEvent> comments = stackOverflowClient.fetchComments(questionId).stream()
+                .map(comment -> new LinkUpdateEvent(
+                        UpdateSource.STACK_OVERFLOW,
+                        "Comment",
+                        title,
+                        comment.owner() == null
+                                ? "unknown"
+                                : UpdateText.fallback(comment.owner().displayName(), "unknown"),
+                        Instant.ofEpochSecond(comment.creationDate()),
+                        UpdateText.preview(comment.body())))
+                .toList();
+        return java.util.stream.Stream.concat(answers.stream(), comments.stream())
+                .toList();
+    }
+
+    private static Instant parseCursor(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
-            String lastUpdated = stackOverflowClient.fetchLastUpdated(questionId);
-            if (lastUpdated == null || lastUpdated.isBlank()) {
-                return;
+            return Instant.parse(value);
+        } catch (RuntimeException ignored) {
+            try {
+                return Instant.ofEpochSecond(Long.parseLong(value));
+            } catch (NumberFormatException e) {
+                log.debug("stackoverflow_cursor_parse_failed value={}", value);
+                return null;
             }
-            if (link.getLastUpdated().isBlank()) {
-                linkRepository.updateLastUpdated(chatId, link.getUrl(), lastUpdated);
-                return;
-            }
-            if (!lastUpdated.equals(link.getLastUpdated())) {
-                linkRepository.updateLastUpdated(chatId, link.getUrl(), lastUpdated);
-                notifier.notifyChange(chatId, link.getUrl(), "Обнаружено обновление в вопросе StackOverflow");
-            }
-        } catch (WebClientResponseException e) {
-            log.warn("stackoverflow_poll_failed chatId={} url={} status={}", chatId, link.getUrl(), e.getStatusCode());
-        } catch (WebClientRequestException e) {
-            log.warn(
-                    "stackoverflow_poll_request_failed chatId={} url={} error={}",
-                    chatId,
-                    link.getUrl(),
-                    e.getMessage());
         }
     }
 

@@ -15,5 +15,7 @@ import org.springframework.validation.annotation.Validated;
 @NoArgsConstructor
 public class GithubProperties {
 
+    private String apiUrl = "https://api.github.com";
+
     private String token;
 }

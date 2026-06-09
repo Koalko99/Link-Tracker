@@ -15,6 +15,8 @@ import org.springframework.validation.annotation.Validated;
 @NoArgsConstructor
 public class StackoverflowProperties {
 
+    private String apiUrl = "https://api.stackexchange.com/2.3";
+
     private String key;
 
     private String accessToken;

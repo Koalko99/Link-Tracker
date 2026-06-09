@@ -2,58 +2,74 @@ package backend.academy.linktracker.scrapper.poller;
 
 import backend.academy.linktracker.scrapper.client.GitHubClient;
 import backend.academy.linktracker.scrapper.model.Link;
-import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import java.net.URI;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClientRequestException;
-import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 @Slf4j
 @Service
-public class GitHubPollerService {
+public class GitHubPollerService implements LinkUpdateHandler {
     private final GitHubClient gitHubClient;
-    private final LinkRepository linkRepository;
-    private final LinkUpdateNotifier notifier;
 
-    public GitHubPollerService(GitHubClient gitHubClient, LinkRepository linkRepository, LinkUpdateNotifier notifier) {
+    public GitHubPollerService(GitHubClient gitHubClient) {
         this.gitHubClient = gitHubClient;
-        this.linkRepository = linkRepository;
-        this.notifier = notifier;
     }
 
-    @Scheduled(fixedDelayString = "${app.scheduler.interval:PT30S}")
-    public void pollGitHub() {
-        for (Long chatId : linkRepository.getAllChatIds()) {
-            for (Link link : linkRepository.getLinks(chatId)) {
-                GitHubRepo repo = parseGitHubRepo(link.getUrl());
-                if (repo == null) {
-                    continue;
-                }
-                pollLink(chatId, link, repo);
-            }
+    @Override
+    public boolean supports(String url) {
+        return parseGitHubRepo(url) != null;
+    }
+
+    @Override
+    public PollingResult poll(Link link) {
+        GitHubRepo repo = parseGitHubRepo(link.getUrl());
+        if (repo == null) {
+            return new PollingResult(link.getLastUpdated(), List.of());
         }
+        List<LinkUpdateEvent> fetchedEvents = collectEvents(repo);
+        return PollingResult.fromEvents(fetchedEvents, link.getLastUpdated(), GitHubPollerService::parseInstant);
     }
 
-    private void pollLink(Long chatId, Link link, GitHubRepo repo) {
+    private List<LinkUpdateEvent> collectEvents(GitHubRepo repo) {
+        List<LinkUpdateEvent> issues = gitHubClient.fetchIssues(repo.owner(), repo.name()).stream()
+                .filter(issue -> issue.pullRequest() == null)
+                .map(issue -> new LinkUpdateEvent(
+                        UpdateSource.GITHUB,
+                        "Issue",
+                        UpdateText.fallback(issue.title(), "GitHub Issue"),
+                        issue.user() == null
+                                ? "unknown"
+                                : UpdateText.fallback(issue.user().login(), "unknown"),
+                        Instant.parse(issue.createdAt()),
+                        UpdateText.preview(issue.body())))
+                .toList();
+        List<LinkUpdateEvent> pullRequests = gitHubClient.fetchPullRequests(repo.owner(), repo.name()).stream()
+                .map(pr -> new LinkUpdateEvent(
+                        UpdateSource.GITHUB,
+                        "Pull Request",
+                        UpdateText.fallback(pr.title(), "GitHub Pull Request"),
+                        pr.user() == null
+                                ? "unknown"
+                                : UpdateText.fallback(pr.user().login(), "unknown"),
+                        Instant.parse(pr.createdAt()),
+                        UpdateText.preview(pr.body())))
+                .toList();
+        return java.util.stream.Stream.concat(issues.stream(), pullRequests.stream())
+                .toList();
+    }
+
+    private static Instant parseInstant(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
-            String lastUpdated = gitHubClient.fetchLastUpdated(repo.owner(), repo.name());
-            if (lastUpdated == null || lastUpdated.isBlank()) {
-                return;
-            }
-            if (link.getLastUpdated().isBlank()) {
-                linkRepository.updateLastUpdated(chatId, link.getUrl(), lastUpdated);
-                return;
-            }
-            if (!lastUpdated.equals(link.getLastUpdated())) {
-                linkRepository.updateLastUpdated(chatId, link.getUrl(), lastUpdated);
-                notifier.notifyChange(chatId, link.getUrl(), "Обнаружено обновление в репозитории GitHub");
-            }
-        } catch (WebClientResponseException e) {
-            log.warn("github_poll_failed chatId={} url={} status={}", chatId, link.getUrl(), e.getStatusCode());
-        } catch (WebClientRequestException e) {
-            log.warn("github_poll_request_failed chatId={} url={} error={}", chatId, link.getUrl(), e.getMessage());
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            log.debug("github_cursor_parse_failed value={}", value);
+            return null;
         }
     }
 
