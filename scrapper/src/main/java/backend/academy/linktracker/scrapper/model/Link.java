@@ -15,15 +15,23 @@ public class Link {
     public Link() {}
 
     public Link(String url, List<String> tags, List<String> filters) {
-        this.id = IDS.getAndIncrement();
+        this(IDS.getAndIncrement(), url, tags, filters, "");
+    }
+
+    public Link(Long id, String url, List<String> tags, List<String> filters, String lastUpdated) {
+        this.id = id;
         this.url = url;
         this.tags = tags == null ? List.of() : List.copyOf(tags);
         this.filters = filters == null ? List.of() : List.copyOf(filters);
-        this.lastUpdated = "";
+        this.lastUpdated = lastUpdated == null ? "" : lastUpdated;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getUrl() {
