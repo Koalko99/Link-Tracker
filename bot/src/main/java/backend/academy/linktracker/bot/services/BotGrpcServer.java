@@ -55,10 +55,7 @@ public class BotGrpcServer {
         @Override
         public void sendUpdate(LinkUpdateRequest request, StreamObserver<Empty> responseObserver) {
             deliveryService.deliver(new LinkUpdate(
-                    request.getId(),
-                    request.getUrl(),
-                    request.getDescription(),
-                    request.getTgChatIdsList()));
+                    request.getId(), request.getUrl(), request.getDescription(), request.getTgChatIdsList()));
             responseObserver.onNext(Empty.getDefaultInstance());
             responseObserver.onCompleted();
         }

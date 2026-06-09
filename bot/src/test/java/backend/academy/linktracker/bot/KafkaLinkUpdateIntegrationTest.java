@@ -35,8 +35,7 @@ class KafkaLinkUpdateIntegrationTest {
     private static final String UPDATES_TOPIC = "test-link-updates";
 
     @Container
-    static final KafkaContainer KAFKA =
-            new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
+    static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
 
     @Autowired
     KafkaTemplate<String, LinkUpdate> kafkaTemplate;
@@ -53,19 +52,13 @@ class KafkaLinkUpdateIntegrationTest {
     @Test
     void kafkaUpdateIsDeliveredToTelegramApi() throws Exception {
         stubFor(post(urlMatching("/bot[^/]+/sendMessage"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withBody("{\"ok\":true,\"result\":{\"message_id\":1}}")));
+                .willReturn(aResponse().withStatus(200).withBody("{\"ok\":true,\"result\":{\"message_id\":1}}")));
 
         kafkaTemplate
                 .send(
                         UPDATES_TOPIC,
                         "https://github.com/acme/app",
-                        new LinkUpdate(
-                                1L,
-                                "https://github.com/acme/app",
-                                "Kafka update",
-                                List.of(123L)))
+                        new LinkUpdate(1L, "https://github.com/acme/app", "Kafka update", List.of(123L)))
                 .get();
 
         await().atMost(Duration.ofSeconds(20))

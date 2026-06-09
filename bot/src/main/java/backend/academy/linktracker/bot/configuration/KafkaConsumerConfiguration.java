@@ -1,7 +1,7 @@
 package backend.academy.linktracker.bot.configuration;
 
-import backend.academy.linktracker.bot.properties.KafkaNotificationProperties;
 import backend.academy.linktracker.bot.client.LinkUpdate;
+import backend.academy.linktracker.bot.properties.KafkaNotificationProperties;
 import org.apache.kafka.common.TopicPartition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -19,8 +19,10 @@ public class KafkaConsumerConfiguration {
     public DefaultErrorHandler kafkaErrorHandler(
             KafkaOperations<String, LinkUpdate> kafkaOperations, KafkaNotificationProperties properties) {
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
-                kafkaOperations, (record, exception) -> new TopicPartition(properties.getDlqTopic(), record.partition()));
+                kafkaOperations,
+                (record, exception) -> new TopicPartition(properties.getDlqTopic(), record.partition()));
         long retries = Math.max(0, properties.getRetryAttempts() - 1);
-        return new DefaultErrorHandler(recoverer, new FixedBackOff(properties.getRetryBackoff().toMillis(), retries));
+        return new DefaultErrorHandler(
+                recoverer, new FixedBackOff(properties.getRetryBackoff().toMillis(), retries));
     }
 }

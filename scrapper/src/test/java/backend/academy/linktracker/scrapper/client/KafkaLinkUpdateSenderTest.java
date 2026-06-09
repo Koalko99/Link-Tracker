@@ -25,28 +25,27 @@ class KafkaLinkUpdateSenderTest {
     private static final String TOPIC = "scrapper-link-updates-test";
 
     @Container
-    static final KafkaContainer KAFKA =
-            new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
+    static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
 
     @Test
     void sendsLinkUpdateToKafkaTopic() {
-        KafkaTemplate<String, LinkUpdate> template = new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(
-                Map.of(
-                        ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                        KAFKA.getBootstrapServers(),
-                        ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
-                        StringSerializer.class,
-                        ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
-                        JsonSerializer.class,
-                        JsonSerializer.ADD_TYPE_INFO_HEADERS,
-                        false)));
+        KafkaTemplate<String, LinkUpdate> template = new KafkaTemplate<>(new DefaultKafkaProducerFactory<>(Map.of(
+                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                KAFKA.getBootstrapServers(),
+                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG,
+                StringSerializer.class,
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG,
+                JsonSerializer.class,
+                JsonSerializer.ADD_TYPE_INFO_HEADERS,
+                false)));
         KafkaLinkUpdateSender sender = new KafkaLinkUpdateSender(template, TOPIC);
 
         sender.send(new LinkUpdate(1L, "https://github.com/acme/app", "Kafka update", List.of(123L)));
 
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProperties())) {
             consumer.subscribe(List.of(TOPIC));
-            String message = consumer.poll(Duration.ofSeconds(10)).iterator().next().value();
+            String message =
+                    consumer.poll(Duration.ofSeconds(10)).iterator().next().value();
             assertThat(message)
                     .contains("\"url\":\"https://github.com/acme/app\"")
                     .contains("\"description\":\"Kafka update\"")
