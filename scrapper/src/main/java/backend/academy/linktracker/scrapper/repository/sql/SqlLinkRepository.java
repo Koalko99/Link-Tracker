@@ -1,6 +1,7 @@
 package backend.academy.linktracker.scrapper.repository.sql;
 
 import backend.academy.linktracker.scrapper.model.Link;
+import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import java.util.List;
 import java.util.Optional;
@@ -57,6 +58,26 @@ public class SqlLinkRepository implements LinkRepository {
                 .sql("select distinct chat_id from links order by chat_id")
                 .query(Long.class)
                 .list());
+    }
+
+    @Override
+    public List<TrackedLink> getTrackedLinks(int limit, int offset) {
+        return jdbcClient
+                .sql("select id, chat_id, url, last_updated from links order by id limit :limit offset :offset")
+                .param("limit", limit)
+                .param("offset", offset)
+                .query((rs, rowNum) -> {
+                    Long linkId = rs.getLong("id");
+                    return new TrackedLink(
+                            rs.getLong("chat_id"),
+                            new Link(
+                                    linkId,
+                                    rs.getString("url"),
+                                    findTags(linkId),
+                                    findFilters(linkId),
+                                    rs.getString("last_updated")));
+                })
+                .list();
     }
 
     @Override

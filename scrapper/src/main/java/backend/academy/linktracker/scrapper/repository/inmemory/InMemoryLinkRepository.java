@@ -1,6 +1,7 @@
 package backend.academy.linktracker.scrapper.repository.inmemory;
 
 import backend.academy.linktracker.scrapper.model.Link;
+import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,6 +35,16 @@ public class InMemoryLinkRepository implements LinkRepository {
     @Override
     public Set<Long> getAllChatIds() {
         return links.keySet();
+    }
+
+    @Override
+    public List<TrackedLink> getTrackedLinks(int limit, int offset) {
+        return links.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .flatMap(entry -> entry.getValue().stream().map(link -> new TrackedLink(entry.getKey(), link)))
+                .skip(offset)
+                .limit(limit)
+                .toList();
     }
 
     @Override

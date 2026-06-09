@@ -28,9 +28,13 @@ app:
   access-type: ${APP_ACCESS_TYPE:SQL}
   scheduler:
     interval: PT30S
+    batch-size: ${APP_SCHEDULER_BATCH_SIZE:100}
+    threads: ${APP_SCHEDULER_THREADS:4}
   bot-api-url: http://localhost:8080
   stackoverflow:
+    api-url: ${STACKOVERFLOW_API_URL:https://api.stackexchange.com/2.3}
     key: ${STACKOVERFLOW_KEY:} # Use env variable. DO NOT KEEP TOKEN HERE
     access-token: ${STACKOVERFLOW_ACCESS_KEY:} # Use env variable. DO NOT KEEP TOKEN HERE
   github:
+    api-url: ${GITHUB_API_URL:https://api.github.com}
     token: ${GITHUB_TOKEN:} # Use env variable. DO NOT KEEP TOKEN HERE
