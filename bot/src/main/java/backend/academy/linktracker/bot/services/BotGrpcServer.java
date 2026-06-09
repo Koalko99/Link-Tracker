@@ -1,11 +1,10 @@
 package backend.academy.linktracker.bot.services;
 
+import backend.academy.linktracker.bot.client.LinkUpdate;
 import backend.academy.linktracker.bot.configuration.GrpcProperties;
 import backend.academy.linktracker.grpc.BotServiceGrpc;
 import backend.academy.linktracker.grpc.LinkUpdateRequest;
 import com.google.protobuf.Empty;
-import com.pengrad.telegrambot.TelegramBot;
-import com.pengrad.telegrambot.request.SendMessage;
 import io.grpc.Server;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.StreamObserver;
@@ -20,19 +19,19 @@ import org.springframework.stereotype.Service;
 @Service
 @Profile("!test")
 public class BotGrpcServer {
-    private final TelegramBot telegramBot;
+    private final LinkUpdateDeliveryService deliveryService;
     private final GrpcProperties properties;
     private Server server;
 
-    public BotGrpcServer(TelegramBot telegramBot, GrpcProperties properties) {
-        this.telegramBot = telegramBot;
+    public BotGrpcServer(LinkUpdateDeliveryService deliveryService, GrpcProperties properties) {
+        this.deliveryService = deliveryService;
         this.properties = properties;
     }
 
     @PostConstruct
     public void start() throws IOException {
         server = NettyServerBuilder.forPort(properties.getPort())
-                .addService(new BotGrpcService(telegramBot))
+                .addService(new BotGrpcService(deliveryService))
                 .build()
                 .start();
         log.info("bot_grpc_server_started port={}", properties.getPort());
@@ -47,22 +46,19 @@ public class BotGrpcServer {
     }
 
     private static class BotGrpcService extends BotServiceGrpc.BotServiceImplBase {
-        private final TelegramBot telegramBot;
+        private final LinkUpdateDeliveryService deliveryService;
 
-        BotGrpcService(TelegramBot telegramBot) {
-            this.telegramBot = telegramBot;
+        BotGrpcService(LinkUpdateDeliveryService deliveryService) {
+            this.deliveryService = deliveryService;
         }
 
         @Override
         public void sendUpdate(LinkUpdateRequest request, StreamObserver<Empty> responseObserver) {
-            String description =
-                    request.getDescription().isBlank() ? "Обнаружено обновление по ссылке" : request.getDescription();
-            String message = description + ": " + request.getUrl();
-
-            for (Long chatId : request.getTgChatIdsList()) {
-                telegramBot.execute(new SendMessage(chatId, message));
-            }
-
+            deliveryService.deliver(new LinkUpdate(
+                    request.getId(),
+                    request.getUrl(),
+                    request.getDescription(),
+                    request.getTgChatIdsList()));
             responseObserver.onNext(Empty.getDefaultInstance());
             responseObserver.onCompleted();
         }
