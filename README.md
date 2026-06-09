@@ -65,17 +65,15 @@ docker compose up --build
   - `localhost:6379`
   - `localhost:6380`
   - `localhost:6381`
-- Kafka brokers:
+- Kafka broker:
   - `localhost:29092`
-  - `localhost:39092`
-  - `localhost:49092`
 
-Compose поднимает три брокера Kafka и Zookeeper. Топики создаются сервисом `kafka-init`:
+Compose поднимает один брокер Kafka в KRaft-режиме. Топики создаются сервисом `kafka-init`:
 
 - `link-updates` - основные уведомления.
 - `link-updates-dlq` - сообщения, которые не удалось обработать после повторных попыток.
 
-Для основного топика выбрано 6 партиций и replication factor 3: это даёт параллелизм обработки и сохраняет доступность при отказе одного брокера. Для DLQ используется 3 партиции и replication factor 3, потому что объём таких сообщений ниже, но их нельзя терять.
+Для основного топика выбрано 3 партиции и replication factor 1: локальный compose остаётся компактным, но сохраняет параллелизм обработки в рамках одного брокера. Для DLQ используется 1 партиция и replication factor 1, потому что это локальная инфраструктура разработки.
 
 Compose также поднимает кластер Valkey из трёх нод. Кластер создаётся сервисом `valkey-init`, данные каждой ноды хранятся в отдельном named volume.
 
@@ -84,7 +82,7 @@ Compose также поднимает кластер Valkey из трёх нод
 1. Запустите инфраструктуру:
 
 ```bash
-docker compose up postgres zookeeper kafka-1 kafka-2 kafka-3 kafka-init valkey-1 valkey-2 valkey-3 valkey-init
+docker compose up postgres kafka kafka-init valkey-1 valkey-2 valkey-3 valkey-init
 ```
 
 2. Запустите `ScrapperApplication`.
