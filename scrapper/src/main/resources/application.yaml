@@ -19,7 +19,7 @@ spring:
     enabled: ${SCRAPPER_LIQUIBASE_ENABLED:true}
     change-log: file:migrations/changelog-master.yaml
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092,localhost:39092,localhost:49092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
@@ -49,6 +49,7 @@ app:
       enabled: ${APP_LINKS_CACHE_ENABLED:true}
       ttl: ${APP_LINKS_CACHE_TTL:PT5M}
       key-prefix: ${APP_LINKS_CACHE_KEY_PREFIX:link-tracker:scrapper:links}
+      client-side-enabled: ${APP_LINKS_CLIENT_CACHE_ENABLED:true}
   scheduler:
     interval: PT30S
     batch-size: ${APP_SCHEDULER_BATCH_SIZE:100}

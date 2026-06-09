@@ -20,4 +20,6 @@ public class LinksCacheProperties {
 
     @NotBlank
     private String keyPrefix = "link-tracker:scrapper:links";
+
+    private boolean clientSideEnabled = true;
 }

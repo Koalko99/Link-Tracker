@@ -31,6 +31,7 @@ APP_KAFKA_RETRY_ATTEMPTS=3
 VALKEY_NODES=localhost:6379,localhost:6380,localhost:6381
 APP_LINKS_CACHE_ENABLED=true
 APP_LINKS_CACHE_TTL=PT5M
+APP_LINKS_CLIENT_CACHE_ENABLED=true
 APP_SCHEDULER_BATCH_SIZE=100
 APP_SCHEDULER_THREADS=4
 GITHUB_TOKEN=
@@ -100,8 +101,11 @@ Scrapper кэширует результат `GET /links` в Valkey. Ключ с
 - `app.cache.links.enabled` / `APP_LINKS_CACHE_ENABLED` - включает кэширование списка ссылок.
 - `app.cache.links.ttl` / `APP_LINKS_CACHE_TTL` - TTL записи в кэше.
 - `app.cache.links.key-prefix` / `APP_LINKS_CACHE_KEY_PREFIX` - префикс ключей.
+- `app.cache.links.client-side-enabled` / `APP_LINKS_CLIENT_CACHE_ENABLED` - включает локальный client-side cache поверх Valkey.
 
 Кэш инвалидируется при успешном добавлении или удалении ссылки пользователя. Если запись не десериализуется, Scrapper удаляет её и заново формирует ответ из основного хранилища.
+
+Client-side cache хранит уже десериализованный `ListLinksResponse` в памяти Scrapper до того же TTL, что и запись в Valkey. Это убирает повторный сетевой вызов к Valkey для горячих `GET /links`, а явная инвалидация при `POST /links` и `DELETE /links` не даёт возвращать устаревший список после изменения подписок.
 
 Интеграционный тест `ValkeyLinkListCacheTest` проверяет:
 
@@ -109,6 +113,8 @@ Scrapper кэширует результат `GET /links` в Valkey. Ключ с
 - истечение записи по TTL;
 - повторный `GET /links` без повторного чтения из репозитория;
 - инвалидацию при `POST /links` и `DELETE /links`.
+- чтение из client-side cache без обращения к Valkey;
+- истечение client-side cache по TTL.
 
 ## Планировщик Scrapper
 

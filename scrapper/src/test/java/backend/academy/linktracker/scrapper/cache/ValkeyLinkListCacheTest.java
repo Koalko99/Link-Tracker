@@ -79,6 +79,31 @@ class ValkeyLinkListCacheTest {
     }
 
     @Test
+    void clientSideCacheReturnsValueWhenValkeyEntryWasRemoved() {
+        cache.put(CHAT_ID, response(URL));
+        redisTemplate.delete("test:links:" + CHAT_ID);
+
+        assertThat(cache.get(CHAT_ID)).contains(response(URL));
+    }
+
+    @Test
+    void clientSideCacheEntryExpiresByConfiguredTtl() {
+        cache.put(CHAT_ID, response(URL));
+        redisTemplate.delete("test:links:" + CHAT_ID);
+
+        await().atMost(Duration.ofSeconds(2))
+                .untilAsserted(() -> assertThat(cache.get(CHAT_ID)).isEmpty());
+    }
+
+    @Test
+    void evictRemovesValkeyAndClientSideEntries() {
+        cache.put(CHAT_ID, response(URL));
+        cache.evict(CHAT_ID);
+
+        assertThat(cache.get(CHAT_ID)).isEmpty();
+    }
+
+    @Test
     void listLinksUsesCachedValueUntilSubscriptionChanges() {
         CountingLinkRepository repository = new CountingLinkRepository();
         repository.addLink(CHAT_ID, URL, List.of("java"), List.of());
