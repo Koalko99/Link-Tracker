@@ -38,6 +38,9 @@ services:
       APP_NOTIFICATION_TRANSPORT: ${APP_NOTIFICATION_TRANSPORT:-KAFKA}
       KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
       APP_KAFKA_UPDATES_TOPIC: ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
+      VALKEY_NODES: valkey-1:6379,valkey-2:6379,valkey-3:6379
+      APP_LINKS_CACHE_ENABLED: ${APP_LINKS_CACHE_ENABLED:-true}
+      APP_LINKS_CACHE_TTL: ${APP_LINKS_CACHE_TTL:-PT5M}
       APP_BOT_API_URL: http://bot:8080
       BOT_USE_GRPC: ${BOT_USE_GRPC:-false}
       BOT_GRPC_ADDRESS: bot:${BOT_GRPC_PORT:-9090}
@@ -50,6 +53,8 @@ services:
       postgres:
         condition: service_healthy
       kafka-init:
+        condition: service_completed_successfully
+      valkey-init:
         condition: service_completed_successfully
 
   ai-agent:
@@ -163,5 +168,99 @@ services:
         --create --if-not-exists --topic ${APP_KAFKA_DLQ_TOPIC:-link-updates-dlq}
         --partitions 3 --replication-factor 3
 
+  valkey-1:
+    image: valkey/valkey:8.0-alpine
+    command:
+      - valkey-server
+      - --cluster-enabled
+      - "yes"
+      - --cluster-config-file
+      - nodes.conf
+      - --cluster-node-timeout
+      - "5000"
+      - --appendonly
+      - "yes"
+      - --protected-mode
+      - "no"
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey-1-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey-2:
+    image: valkey/valkey:8.0-alpine
+    command:
+      - valkey-server
+      - --cluster-enabled
+      - "yes"
+      - --cluster-config-file
+      - nodes.conf
+      - --cluster-node-timeout
+      - "5000"
+      - --appendonly
+      - "yes"
+      - --protected-mode
+      - "no"
+    ports:
+      - "6380:6379"
+    volumes:
+      - valkey-2-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey-3:
+    image: valkey/valkey:8.0-alpine
+    command:
+      - valkey-server
+      - --cluster-enabled
+      - "yes"
+      - --cluster-config-file
+      - nodes.conf
+      - --cluster-node-timeout
+      - "5000"
+      - --appendonly
+      - "yes"
+      - --protected-mode
+      - "no"
+    ports:
+      - "6381:6379"
+    volumes:
+      - valkey-3-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey-init:
+    image: valkey/valkey:8.0-alpine
+    depends_on:
+      valkey-1:
+        condition: service_healthy
+      valkey-2:
+        condition: service_healthy
+      valkey-3:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        until valkey-cli -h valkey-1 -p 6379 ping; do sleep 2; done;
+        if valkey-cli -h valkey-1 -p 6379 cluster info | grep -q "cluster_state:ok"; then
+          echo "Valkey cluster already configured";
+        else
+          yes yes | valkey-cli --cluster create valkey-1:6379 valkey-2:6379 valkey-3:6379 --cluster-replicas 0;
+        fi
+
 volumes:
   postgres-data:
+  valkey-1-data:
+  valkey-2-data:
+  valkey-3-data:
