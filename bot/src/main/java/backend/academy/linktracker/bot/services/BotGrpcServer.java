@@ -31,7 +31,18 @@ public class BotGrpcServer {
     @PostConstruct
     public void start() throws IOException {
         server = NettyServerBuilder.forPort(properties.getPort())
-                .addService(new BotGrpcService(deliveryService))
+                .addService(new BotServiceGrpc.BotServiceImplBase() {
+                    @Override
+                    public void sendUpdate(LinkUpdateRequest request, StreamObserver<Empty> responseObserver) {
+                        deliveryService.deliver(new LinkUpdate(
+                                request.getId(),
+                                request.getUrl(),
+                                request.getDescription(),
+                                request.getTgChatIdsList()));
+                        responseObserver.onNext(Empty.getDefaultInstance());
+                        responseObserver.onCompleted();
+                    }
+                })
                 .build()
                 .start();
         log.info("bot_grpc_server_started port={}", properties.getPort());
@@ -42,22 +53,6 @@ public class BotGrpcServer {
         if (server != null) {
             server.shutdown();
             log.info("bot_grpc_server_stopped port={}", properties.getPort());
-        }
-    }
-
-    private static class BotGrpcService extends BotServiceGrpc.BotServiceImplBase {
-        private final LinkUpdateDeliveryService deliveryService;
-
-        BotGrpcService(LinkUpdateDeliveryService deliveryService) {
-            this.deliveryService = deliveryService;
-        }
-
-        @Override
-        public void sendUpdate(LinkUpdateRequest request, StreamObserver<Empty> responseObserver) {
-            deliveryService.deliver(new LinkUpdate(
-                    request.getId(), request.getUrl(), request.getDescription(), request.getTgChatIdsList()));
-            responseObserver.onNext(Empty.getDefaultInstance());
-            responseObserver.onCompleted();
         }
     }
 }

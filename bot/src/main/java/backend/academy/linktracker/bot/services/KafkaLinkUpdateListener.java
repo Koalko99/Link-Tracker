@@ -19,10 +19,10 @@ public class KafkaLinkUpdateListener {
 
     @KafkaListener(topics = "${app.kafka.updates-topic:link-updates}")
     public void receive(@Payload LinkUpdate update) {
-        log.debug(
-                "kafka_link_update_received id={} url={}",
-                update == null ? null : update.id(),
-                update == null ? null : update.url());
+        if (update == null) {
+            throw new IllegalArgumentException("link update payload is required");
+        }
+        log.debug("kafka_link_update_received id={} url={}", update.id(), update.url());
         deliveryService.deliver(update);
     }
 }
