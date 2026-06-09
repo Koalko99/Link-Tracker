@@ -8,9 +8,30 @@ spring:
 
   application:
     name: bot
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092,localhost:39092,localhost:49092}
+    consumer:
+      group-id: ${APP_KAFKA_CONSUMER_GROUP:link-tracker-bot}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.value.default.type: backend.academy.linktracker.bot.client.LinkUpdate
+        spring.json.trusted.packages: backend.academy.linktracker.bot.client
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
 app:
   scrapper-api-url: http://localhost:8081
+  notification:
+    transport: ${APP_NOTIFICATION_TRANSPORT:KAFKA}
+  kafka:
+    updates-topic: ${APP_KAFKA_UPDATES_TOPIC:link-updates}
+    dlq-topic: ${APP_KAFKA_DLQ_TOPIC:link-updates-dlq}
+    retry-attempts: ${APP_KAFKA_RETRY_ATTEMPTS:3}
+    retry-backoff: ${APP_KAFKA_RETRY_BACKOFF:500ms}
   grpc:
     port: ${BOT_GRPC_PORT:9090}
   telegram:

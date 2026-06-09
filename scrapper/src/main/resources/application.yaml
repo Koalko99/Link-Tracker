@@ -18,6 +18,15 @@ spring:
   liquibase:
     enabled: ${SCRAPPER_LIQUIBASE_ENABLED:true}
     change-log: file:migrations/changelog-master.yaml
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092,localhost:39092,localhost:49092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        spring.json.add.type.headers: false
 
 bot:
   use-grpc: ${BOT_USE_GRPC:false}
@@ -26,6 +35,10 @@ bot:
 
 app:
   access-type: ${APP_ACCESS_TYPE:SQL}
+  notification:
+    transport: ${APP_NOTIFICATION_TRANSPORT:KAFKA}
+  kafka:
+    updates-topic: ${APP_KAFKA_UPDATES_TOPIC:link-updates}
   scheduler:
     interval: PT30S
     batch-size: ${APP_SCHEDULER_BATCH_SIZE:100}

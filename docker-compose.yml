@@ -9,12 +9,18 @@ services:
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:?Set TELEGRAM_TOKEN in .env}
       APP_SCRAPPER_API_URL: http://scrapper:8081
       BOT_GRPC_PORT: ${BOT_GRPC_PORT:-9090}
+      APP_NOTIFICATION_TRANSPORT: ${APP_NOTIFICATION_TRANSPORT:-KAFKA}
+      KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      APP_KAFKA_UPDATES_TOPIC: ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
+      APP_KAFKA_DLQ_TOPIC: ${APP_KAFKA_DLQ_TOPIC:-link-updates-dlq}
     ports:
       - "8080:8080"
       - "${BOT_GRPC_PORT:-9090}:${BOT_GRPC_PORT:-9090}"
     depends_on:
       scrapper:
         condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
 
   scrapper:
     build:
@@ -29,6 +35,9 @@ services:
       APP_ACCESS_TYPE: ${APP_ACCESS_TYPE:-SQL}
       APP_SCHEDULER_BATCH_SIZE: ${APP_SCHEDULER_BATCH_SIZE:-100}
       APP_SCHEDULER_THREADS: ${APP_SCHEDULER_THREADS:-4}
+      APP_NOTIFICATION_TRANSPORT: ${APP_NOTIFICATION_TRANSPORT:-KAFKA}
+      KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      APP_KAFKA_UPDATES_TOPIC: ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
       APP_BOT_API_URL: http://bot:8080
       BOT_USE_GRPC: ${BOT_USE_GRPC:-false}
       BOT_GRPC_ADDRESS: bot:${BOT_GRPC_PORT:-9090}
@@ -40,6 +49,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
 
   ai-agent:
     build:
@@ -66,6 +77,91 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  zookeeper:
+    image: bitnami/zookeeper:3.9
+    environment:
+      ALLOW_ANONYMOUS_LOGIN: "yes"
+    ports:
+      - "2181:2181"
+    healthcheck:
+      test: ["CMD-SHELL", "zkServer.sh status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  kafka-1:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_BROKER_ID: 1
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CFG_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka-1:9092,EXTERNAL://localhost:29092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports:
+      - "29092:29092"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+
+  kafka-2:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_BROKER_ID: 2
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CFG_LISTENERS: INTERNAL://:9092,EXTERNAL://:39092
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka-2:9092,EXTERNAL://localhost:39092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports:
+      - "39092:39092"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+
+  kafka-3:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_BROKER_ID: 3
+      KAFKA_CFG_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_CFG_LISTENERS: INTERNAL://:9092,EXTERNAL://:49092
+      KAFKA_CFG_ADVERTISED_LISTENERS: INTERNAL://kafka-3:9092,EXTERNAL://localhost:49092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports:
+      - "49092:49092"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+
+  kafka-init:
+    image: bitnami/kafka:3.7
+    depends_on:
+      - kafka-1
+      - kafka-2
+      - kafka-3
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >
+        kafka-topics.sh --bootstrap-server kafka-1:9092
+        --create --if-not-exists --topic ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
+        --partitions 6 --replication-factor 3 &&
+        kafka-topics.sh --bootstrap-server kafka-1:9092
+        --create --if-not-exists --topic ${APP_KAFKA_DLQ_TOPIC:-link-updates-dlq}
+        --partitions 3 --replication-factor 3
 
 volumes:
   postgres-data:
