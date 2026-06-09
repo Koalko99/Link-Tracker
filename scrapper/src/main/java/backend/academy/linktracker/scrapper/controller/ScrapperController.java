@@ -1,11 +1,9 @@
 package backend.academy.linktracker.scrapper.controller;
 
-import backend.academy.linktracker.scrapper.model.Link;
 import backend.academy.linktracker.scrapper.repository.ChatRepository;
-import backend.academy.linktracker.scrapper.repository.LinkRepository;
+import backend.academy.linktracker.scrapper.service.LinkService;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,11 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ScrapperController {
     private final ChatRepository chatRepo;
-    private final LinkRepository linkRepo;
+    private final LinkService linkService;
 
-    public ScrapperController(ChatRepository chatRepo, LinkRepository linkRepo) {
+    public ScrapperController(ChatRepository chatRepo, LinkService linkService) {
         this.chatRepo = chatRepo;
-        this.linkRepo = linkRepo;
+        this.linkService = linkService;
     }
 
     @PostMapping("/tg-chat/{id}")
@@ -52,10 +50,7 @@ public class ScrapperController {
             return error("Чат не существует", HttpStatus.NOT_FOUND);
         }
 
-        List<LinkResponse> links = linkRepo.getLinks(chatId).stream()
-                .map(ScrapperController::toResponse)
-                .toList();
-        return ResponseEntity.ok(new ListLinksResponse(links, links.size()));
+        return ResponseEntity.ok(linkService.listLinks(chatId));
     }
 
     @PostMapping("/links")
@@ -66,12 +61,11 @@ public class ScrapperController {
         if (request == null || !isValidUrl(request.link())) {
             return error("Некорректная ссылка", HttpStatus.BAD_REQUEST);
         }
-        if (linkRepo.isUrlTracked(chatId, request.link())) {
+        if (linkService.isUrlTracked(chatId, request.link())) {
             return error("Ссылка уже отслеживается", HttpStatus.CONFLICT);
         }
 
-        Link link = linkRepo.addLink(chatId, request.link(), request.tags(), request.filters());
-        return ResponseEntity.ok(toResponse(link));
+        return ResponseEntity.ok(linkService.addLink(chatId, request.link(), request.tags(), request.filters()));
     }
 
     @DeleteMapping("/links")
@@ -84,13 +78,10 @@ public class ScrapperController {
             return error("Некорректная ссылка", HttpStatus.BAD_REQUEST);
         }
 
-        return linkRepo.removeLink(chatId, request.link())
-                .<ResponseEntity<?>>map(link -> ResponseEntity.ok(toResponse(link)))
+        return linkService
+                .removeLink(chatId, request.link())
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> error("Ссылка не найдена", HttpStatus.NOT_FOUND));
-    }
-
-    private static LinkResponse toResponse(Link link) {
-        return new LinkResponse(link.getId(), link.getUrl(), link.getTags(), link.getFilters());
     }
 
     private static ResponseEntity<ApiErrorResponse> error(String description, HttpStatus status) {

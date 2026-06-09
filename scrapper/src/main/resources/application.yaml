@@ -27,6 +27,11 @@ spring:
       properties:
         enable.idempotence: true
         spring.json.add.type.headers: false
+  data:
+    redis:
+      timeout: ${VALKEY_TIMEOUT:2s}
+      cluster:
+        nodes: ${VALKEY_NODES:localhost:6379,localhost:6380,localhost:6381}
 
 bot:
   use-grpc: ${BOT_USE_GRPC:false}
@@ -39,6 +44,11 @@ app:
     transport: ${APP_NOTIFICATION_TRANSPORT:KAFKA}
   kafka:
     updates-topic: ${APP_KAFKA_UPDATES_TOPIC:link-updates}
+  cache:
+    links:
+      enabled: ${APP_LINKS_CACHE_ENABLED:true}
+      ttl: ${APP_LINKS_CACHE_TTL:PT5M}
+      key-prefix: ${APP_LINKS_CACHE_KEY_PREFIX:link-tracker:scrapper:links}
   scheduler:
     interval: PT30S
     batch-size: ${APP_SCHEDULER_BATCH_SIZE:100}

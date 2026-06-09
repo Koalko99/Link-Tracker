@@ -8,9 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import backend.academy.linktracker.scrapper.cache.NoopLinkListCache;
 import backend.academy.linktracker.scrapper.controller.ScrapperController;
 import backend.academy.linktracker.scrapper.repository.inmemory.InMemoryChatRepository;
 import backend.academy.linktracker.scrapper.repository.inmemory.InMemoryLinkRepository;
+import backend.academy.linktracker.scrapper.service.LinkService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -26,8 +28,9 @@ class ScrapperControllerTest {
 
     @BeforeEach
     void setUp() {
-        ScrapperController controller =
-                new ScrapperController(new InMemoryChatRepository(), new InMemoryLinkRepository());
+        InMemoryLinkRepository linkRepository = new InMemoryLinkRepository();
+        ScrapperController controller = new ScrapperController(
+                new InMemoryChatRepository(), new LinkService(linkRepository, new NoopLinkListCache()));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
