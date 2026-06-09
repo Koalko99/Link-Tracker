@@ -7,7 +7,17 @@ spring:
   config:
     import:
       - optional:file:.env[.properties]
-      - optional:file:scrapper/.env[.properties]
+  datasource:
+    url: ${SCRAPPER_DB_URL:jdbc:postgresql://localhost:5432/link_tracker}
+    username: ${SCRAPPER_DB_USERNAME:postgres}
+    password: ${SCRAPPER_DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  liquibase:
+    enabled: ${SCRAPPER_LIQUIBASE_ENABLED:true}
+    change-log: file:migrations/changelog-master.yaml
 
 bot:
   use-grpc: ${BOT_USE_GRPC:false}
@@ -15,6 +25,7 @@ bot:
     address: ${BOT_GRPC_ADDRESS:localhost:9090}
 
 app:
+  access-type: ${APP_ACCESS_TYPE:SQL}
   scheduler:
     interval: PT30S
   bot-api-url: http://localhost:8080
