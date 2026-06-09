@@ -5,7 +5,7 @@
 Проект состоит из модулей:
 
 - `bot` - Telegram-бот, HTTP/gRPC endpoint и Kafka consumer для получения уведомлений.
-- `scrapper` - сервис подписок, хранения ссылок и периодического опроса GitHub/StackOverflow.
+- `scrapper` - сервис подписок, хранения ссылок, кэширования списка ссылок и периодического опроса GitHub/StackOverflow.
 - `ai-agent` - отдельный сервис из шаблона проекта.
 
 ## Требования
@@ -16,7 +16,7 @@
 
 ## Настройка окружения
 
-Создайте файл `.env` в корне проекта. Он уже добавлен в `.gitignore`.
+Создайте файл `.env` в корне проекта. Он добавлен в `.gitignore`.
 
 ```properties
 TELEGRAM_TOKEN=your-token
@@ -28,6 +28,9 @@ APP_NOTIFICATION_TRANSPORT=KAFKA
 APP_KAFKA_UPDATES_TOPIC=link-updates
 APP_KAFKA_DLQ_TOPIC=link-updates-dlq
 APP_KAFKA_RETRY_ATTEMPTS=3
+VALKEY_NODES=localhost:6379,localhost:6380,localhost:6381
+APP_LINKS_CACHE_ENABLED=true
+APP_LINKS_CACHE_TTL=PT5M
 APP_SCHEDULER_BATCH_SIZE=100
 APP_SCHEDULER_THREADS=4
 GITHUB_TOKEN=
@@ -37,14 +40,14 @@ STACKOVERFLOW_ACCESS_KEY=
 
 `APP_ACCESS_TYPE` задаёт реализацию слоя хранения:
 
-- `SQL` - raw SQL через `JdbcClient`
-- `ORM` - Spring Data JPA
-- `IN_MEMORY` - хранение в памяти
+- `SQL` - raw SQL через `JdbcClient`.
+- `ORM` - Spring Data JPA.
+- `IN_MEMORY` - хранение в памяти.
 
 `APP_NOTIFICATION_TRANSPORT` задаёт транспорт уведомлений из Scrapper в Bot:
 
-- `KAFKA` - асинхронная доставка через Kafka, значение по умолчанию
-- `HTTP` - синхронная доставка через HTTP endpoint `/updates`
+- `KAFKA` - асинхронная доставка через Kafka, значение по умолчанию.
+- `HTTP` - синхронная доставка через HTTP endpoint `/updates`.
 
 ## Запуск через Docker Compose
 
@@ -58,6 +61,10 @@ docker compose up --build
 - scrapper: `http://localhost:8081`
 - ai-agent: `http://localhost:8082`
 - PostgreSQL: `localhost:2345`
+- Valkey cluster:
+  - `localhost:6379`
+  - `localhost:6380`
+  - `localhost:6381`
 - Kafka brokers:
   - `localhost:29092`
   - `localhost:39092`
@@ -65,23 +72,45 @@ docker compose up --build
 
 Compose поднимает три брокера Kafka и Zookeeper. Топики создаются сервисом `kafka-init`:
 
-- `link-updates` - основные уведомления
-- `link-updates-dlq` - сообщения, которые не удалось обработать
+- `link-updates` - основные уведомления.
+- `link-updates-dlq` - сообщения, которые не удалось обработать после повторных попыток.
 
 Для основного топика выбрано 6 партиций и replication factor 3: это даёт параллелизм обработки и сохраняет доступность при отказе одного брокера. Для DLQ используется 3 партиции и replication factor 3, потому что объём таких сообщений ниже, но их нельзя терять.
+
+Compose также поднимает кластер Valkey из трёх нод. Кластер создаётся сервисом `valkey-init`, данные каждой ноды хранятся в отдельном named volume.
 
 ## Запуск из IDE
 
 1. Запустите инфраструктуру:
 
 ```bash
-docker compose up postgres zookeeper kafka-1 kafka-2 kafka-3 kafka-init
+docker compose up postgres zookeeper kafka-1 kafka-2 kafka-3 kafka-init valkey-1 valkey-2 valkey-3 valkey-init
 ```
 
 2. Запустите `ScrapperApplication`.
 3. Запустите `BotApplication`.
 
 Scrapper при старте применяет Liquibase-миграции из `migrations/changelog-master.yaml`.
+
+## Valkey Cache
+
+Scrapper кэширует результат `GET /links` в Valkey. Ключ строится по заголовку `Tg-Chat-Id`, значение хранится как JSON тела ответа `ListLinksResponse`.
+
+Настройки:
+
+- `spring.data.redis.cluster.nodes` / `VALKEY_NODES` - адреса нод Valkey.
+- `app.cache.links.enabled` / `APP_LINKS_CACHE_ENABLED` - включает кэширование списка ссылок.
+- `app.cache.links.ttl` / `APP_LINKS_CACHE_TTL` - TTL записи в кэше.
+- `app.cache.links.key-prefix` / `APP_LINKS_CACHE_KEY_PREFIX` - префикс ключей.
+
+Кэш инвалидируется при успешном добавлении или удалении ссылки пользователя. Если запись не десериализуется, Scrapper удаляет её и заново формирует ответ из основного хранилища.
+
+Интеграционный тест `ValkeyLinkListCacheTest` проверяет:
+
+- сохранение ответа в Valkey в JSON-формате;
+- истечение записи по TTL;
+- повторный `GET /links` без повторного чтения из репозитория;
+- инвалидацию при `POST /links` и `DELETE /links`.
 
 ## Планировщик Scrapper
 
@@ -111,6 +140,12 @@ Bot читает этот топик через `KafkaLinkUpdateListener`, ва�
 - `app.kafka.retry-attempts` - количество попыток обработки.
 - `app.kafka.retry-backoff` - задержка между попытками.
 
+## Отчёт по кэшированию
+
+Для `GET /links` кэширование убирает повторное чтение списка ссылок из основного хранилища до истечения TTL или изменения подписок. В тестовом сценарии `ValkeyLinkListCacheTest` два последовательных чтения одного чата вызывают репозиторий один раз; после добавления или удаления ссылки следующий запрос снова обращается к репозиторию и обновляет кэш.
+
+Ожидаемый эффект на нагрузке с преобладанием чтений: снижение среднего времени ответа `GET /links` и уменьшение нагрузки на PostgreSQL, потому что самые частые повторные запросы обслуживаются из Valkey.
+
 ## Проверки
 
 ```bash
@@ -126,5 +161,11 @@ Bot читает этот топик через `KafkaLinkUpdateListener`, ва�
 
 ```bash
 ./mvnw -pl bot -am -Dtest=KafkaLinkUpdateIntegrationTest test
+```
+
+Кэширование `GET /links` в Valkey проверяет тест:
+
+```bash
+./mvnw -pl scrapper -am -Dtest=ValkeyLinkListCacheTest test
 ```
 

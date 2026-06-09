@@ -74,7 +74,8 @@ class ValkeyLinkListCacheTest {
 
         assertThat(rawValue).contains(URL);
         assertThat(cache.get(CHAT_ID)).contains(response(URL));
-        await().atMost(Duration.ofSeconds(2)).untilAsserted(() -> assertThat(cache.get(CHAT_ID)).isEmpty());
+        await().atMost(Duration.ofSeconds(2))
+                .untilAsserted(() -> assertThat(cache.get(CHAT_ID)).isEmpty());
     }
 
     @Test
@@ -155,9 +156,8 @@ class ValkeyLinkListCacheTest {
         @Override
         public Optional<Link> removeLink(Long chatId, String url) {
             List<Link> links = linksByChat.getOrDefault(chatId, new ArrayList<>());
-            Optional<Link> removed = links.stream()
-                    .filter(link -> link.getUrl().equals(url))
-                    .findFirst();
+            Optional<Link> removed =
+                    links.stream().filter(link -> link.getUrl().equals(url)).findFirst();
             removed.ifPresent(links::remove);
             return removed;
         }
