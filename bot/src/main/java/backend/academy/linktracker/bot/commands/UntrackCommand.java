@@ -2,12 +2,10 @@ package backend.academy.linktracker.bot.commands;
 
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import com.pengrad.telegrambot.model.Update;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 
 @Component
-@Order(6)
 public class UntrackCommand implements Command {
     private final ScrapperClient scrapperClient;
 
@@ -23,6 +21,11 @@ public class UntrackCommand implements Command {
     @Override
     public String description() {
         return "Прекратить отслеживание ссылки";
+    }
+
+    @Override
+    public int order() {
+        return 6;
     }
 
     @Override

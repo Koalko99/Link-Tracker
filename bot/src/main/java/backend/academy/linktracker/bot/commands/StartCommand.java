@@ -1,11 +1,9 @@
 package backend.academy.linktracker.bot.commands;
 
 import com.pengrad.telegrambot.model.Update;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
-@Order(1)
 public class StartCommand implements Command {
     @Override
     public String name() {
@@ -15,6 +13,11 @@ public class StartCommand implements Command {
     @Override
     public String description() {
         return "Запуск бота";
+    }
+
+    @Override
+    public int order() {
+        return 1;
     }
 
     @Override

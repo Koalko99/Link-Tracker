@@ -78,6 +78,7 @@ public class MessageHandler implements Command {
             }
             return "Не удалось добавить ссылку. Попробуйте позже";
         } catch (Exception e) {
+            e.printStackTrace();
             return "Что-то пошло не так, начните отслеживание заново командой /track";
         } finally {
             stateService.clear(chatId);

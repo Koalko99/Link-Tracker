@@ -4,11 +4,9 @@ import backend.academy.linktracker.bot.client.LinkResponse;
 import backend.academy.linktracker.bot.client.ScrapperClient;
 import com.pengrad.telegrambot.model.Update;
 import java.util.List;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
-@Order(4)
 public class ListCommand implements Command {
     private final ScrapperClient scrapperClient;
 
@@ -24,6 +22,11 @@ public class ListCommand implements Command {
     @Override
     public String description() {
         return "Список всех отслеживаемых ссылок";
+    }
+
+    @Override
+    public int order() {
+        return 4;
     }
 
     @Override

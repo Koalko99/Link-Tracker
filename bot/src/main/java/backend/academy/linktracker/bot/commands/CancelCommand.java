@@ -2,11 +2,9 @@ package backend.academy.linktracker.bot.commands;
 
 import backend.academy.linktracker.bot.services.UserStateService;
 import com.pengrad.telegrambot.model.Update;
-import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
-@Order(7)
 public class CancelCommand implements Command {
     private final UserStateService stateService;
 
@@ -22,6 +20,11 @@ public class CancelCommand implements Command {
     @Override
     public String description() {
         return "Завершить диалог";
+    }
+
+    @Override
+    public int order() {
+        return 7;
     }
 
     @Override
