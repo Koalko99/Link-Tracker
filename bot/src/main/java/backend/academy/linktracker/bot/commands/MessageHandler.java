@@ -43,6 +43,7 @@ public class MessageHandler implements Command {
         return switch (stateService.getUserState(chatId)) {
             case WAITING_URL -> handleUrl(chatId, text);
             case WAITING_TAGS -> handleTags(chatId, text);
+            case WAITING_UNTRACK_URL -> handleUntrackUrl(chatId, text);
             default -> "Диалог не активен";
         };
     }
@@ -80,6 +81,21 @@ public class MessageHandler implements Command {
         } catch (Exception e) {
             e.printStackTrace();
             return "Что-то пошло не так, начните отслеживание заново командой /track";
+        } finally {
+            stateService.clear(chatId);
+        }
+    }
+
+    private String handleUntrackUrl(long chatId, String text) {
+        if (!isValidUrl(text)) {
+            return "Невалидная ссылка, попробуйте еще раз";
+        }
+
+        try {
+            scrapperClient.removeLink(chatId, text);
+            return "Ссылка больше не отслеживается";
+        } catch (HttpClientErrorException.NotFound e) {
+            return "Ссылка не найдена";
         } finally {
             stateService.clear(chatId);
         }

@@ -13,6 +13,7 @@ import backend.academy.linktracker.bot.commands.HelpCommand;
 import backend.academy.linktracker.bot.commands.MessageHandler;
 import backend.academy.linktracker.bot.commands.TrackCommand;
 import backend.academy.linktracker.bot.commands.UnknownCommand;
+import backend.academy.linktracker.bot.commands.UntrackCommand;
 import backend.academy.linktracker.bot.services.BotDispatcher;
 import backend.academy.linktracker.bot.services.UserStateService;
 import com.pengrad.telegrambot.model.Chat;
@@ -36,6 +37,7 @@ class TrackDialogTest {
 
         List<Command> commands = List.of(
                 new TrackCommand(stateService),
+                new UntrackCommand(stateService),
                 new CancelCommand(stateService),
                 new UnknownCommand(),
                 new MessageHandler(stateService, scrapperClient),
@@ -78,6 +80,21 @@ class TrackDialogTest {
     void trackCommandWithArgumentsDoesNotAddLink() {
         dispatcher.dispatch(update("/track tag=work " + URL));
         dispatcher.dispatch(update("работа, баг"));
+
+        verifyNoInteractions(scrapperClient);
+    }
+
+    @Test
+    void untrackDialogRemovesLinkFromScrapper() {
+        dispatcher.dispatch(update("/untrack"));
+        dispatcher.dispatch(update(URL));
+
+        verify(scrapperClient).removeLink(CHAT_ID, URL);
+    }
+
+    @Test
+    void untrackCommandWithArgumentsDoesNotRemoveLink() {
+        dispatcher.dispatch(update("/untrack " + URL));
 
         verifyNoInteractions(scrapperClient);
     }

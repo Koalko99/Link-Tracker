@@ -1,16 +1,16 @@
 package backend.academy.linktracker.bot.commands;
 
-import backend.academy.linktracker.bot.client.ScrapperClient;
+import backend.academy.linktracker.bot.dto.UserState;
+import backend.academy.linktracker.bot.services.UserStateService;
 import com.pengrad.telegrambot.model.Update;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
 
 @Component
 public class UntrackCommand implements Command {
-    private final ScrapperClient scrapperClient;
+    private final UserStateService stateService;
 
-    public UntrackCommand(ScrapperClient scrapperClient) {
-        this.scrapperClient = scrapperClient;
+    public UntrackCommand(UserStateService stateService) {
+        this.stateService = stateService;
     }
 
     @Override
@@ -31,15 +31,11 @@ public class UntrackCommand implements Command {
     @Override
     public String handle(Update update) {
         String[] parts = update.message().text().strip().split("\\s+", 2);
-        if (parts.length < 2 || parts[1].isBlank()) {
-            return "Укажите ссылку после команды /untrack";
+        if (parts.length > 1 && !parts[1].isBlank()) {
+            return "Команда /untrack запускается без аргументов. После нее бот отдельно попросит ссылку.";
         }
 
-        try {
-            scrapperClient.removeLink(update.message().chat().id(), parts[1].strip());
-            return "Ссылка больше не отслеживается";
-        } catch (HttpClientErrorException.NotFound e) {
-            return "Ссылка не найдена";
-        }
+        stateService.setUserState(update.message().chat().id(), UserState.WAITING_UNTRACK_URL);
+        return "Отправьте ссылку, которую нужно перестать отслеживать";
     }
 }
