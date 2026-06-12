@@ -5,17 +5,17 @@ x-app-build: &app-build
 x-valkey-common: &valkey-common
   image: valkey/valkey:8.0-alpine
   command:
-    - valkey-server
-    - --cluster-enabled
-    - "yes"
-    - --cluster-config-file
-    - nodes.conf
-    - --cluster-node-timeout
-    - "5000"
-    - --appendonly
-    - "yes"
-    - --protected-mode
-    - "no"
+    - /bin/sh
+    - -c
+    - >
+      exec valkey-server
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --cluster-announce-hostname "$${VALKEY_CLUSTER_HOSTNAME}"
+      --cluster-preferred-endpoint-type hostname
+      --appendonly yes
+      --protected-mode no
   healthcheck:
     test: ["CMD", "valkey-cli", "ping"]
     interval: 5s
@@ -145,6 +145,8 @@ services:
 
   valkey-1:
     <<: *valkey-common
+    environment:
+      VALKEY_CLUSTER_HOSTNAME: valkey-1
     ports:
       - "6379:6379"
     volumes:
@@ -152,6 +154,8 @@ services:
 
   valkey-2:
     <<: *valkey-common
+    environment:
+      VALKEY_CLUSTER_HOSTNAME: valkey-2
     ports:
       - "6380:6379"
     volumes:
@@ -159,6 +163,8 @@ services:
 
   valkey-3:
     <<: *valkey-common
+    environment:
+      VALKEY_CLUSTER_HOSTNAME: valkey-3
     ports:
       - "6381:6379"
     volumes:
@@ -180,7 +186,7 @@ services:
         if valkey-cli -h valkey-1 -p 6379 cluster info | grep -q "cluster_state:ok"; then
           echo "Valkey cluster already configured";
         else
-          yes yes | valkey-cli --cluster create valkey-1:6379 valkey-2:6379 valkey-3:6379 --cluster-replicas 2;
+          yes yes | valkey-cli --cluster create valkey-1:6379 valkey-2:6379 valkey-3:6379 --cluster-replicas 0;
         fi
 
 volumes:
