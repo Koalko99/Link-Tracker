@@ -45,7 +45,7 @@ public class BotDispatcher {
         }
 
         String text = update.message().text().strip();
-        String commandName = text.split("\\s+", 2)[0];
+        String commandName = normalizeCommandName(text.split("\\s+", 2)[0]);
 
         if (stateService.getUserState(update.message().chat().id()) != UserState.FREE) {
             if (!text.startsWith("/")) {
@@ -57,6 +57,13 @@ public class BotDispatcher {
         }
 
         return commandMap.getOrDefault(commandName, unknownCommand).handle(update);
+    }
+
+    private static String normalizeCommandName(String commandName) {
+        if (commandName.length() > 1 && commandName.endsWith("/")) {
+            return commandName.substring(0, commandName.length() - 1);
+        }
+        return commandName;
     }
 
     public List<Command> getCommands() {

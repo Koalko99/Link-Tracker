@@ -10,7 +10,6 @@ import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.properties.LinksCacheProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import backend.academy.linktracker.scrapper.service.LinkService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,7 +62,7 @@ class ValkeyLinkListCacheTest {
         redisTemplate = new StringRedisTemplate(connectionFactory);
         redisTemplate.afterPropertiesSet();
         redisTemplate.getConnectionFactory().getConnection().serverCommands().flushAll();
-        cache = new ValkeyLinkListCache(redisTemplate, new ObjectMapper(), properties(Duration.ofMillis(250)));
+        cache = new ValkeyLinkListCache(redisTemplate, properties(Duration.ofMillis(250)));
     }
 
     @Test

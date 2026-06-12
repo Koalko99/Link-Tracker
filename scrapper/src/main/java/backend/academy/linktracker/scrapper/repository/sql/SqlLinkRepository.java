@@ -98,10 +98,14 @@ public class SqlLinkRepository implements LinkRepository {
     @Transactional
     public Optional<Link> removeLink(Long chatId, String url) {
         Optional<Link> link = find(chatId, url);
-        link.ifPresent(value -> jdbcClient
-                .sql("delete from links where id = :id")
-                .param("id", value.getId())
-                .update());
+        link.ifPresent(value -> {
+            deleteValues("link_tags", value.getId());
+            deleteValues("link_filters", value.getId());
+            jdbcClient
+                    .sql("delete from links where id = :id")
+                    .param("id", value.getId())
+                    .update();
+        });
         return link;
     }
 
@@ -161,5 +165,12 @@ public class SqlLinkRepository implements LinkRepository {
                     .param("value", safeValues.get(i))
                     .update();
         }
+    }
+
+    private void deleteValues(String table, Long linkId) {
+        jdbcClient
+                .sql("delete from " + table + " where link_id = :linkId")
+                .param("linkId", linkId)
+                .update();
     }
 }

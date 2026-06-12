@@ -4,6 +4,7 @@ import backend.academy.linktracker.scrapper.controller.ListLinksResponse;
 import backend.academy.linktracker.scrapper.properties.LinksCacheProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -22,10 +23,9 @@ public class ValkeyLinkListCache implements LinkListCache {
     private final LinksCacheProperties properties;
     private final Map<Long, ClientEntry> clientCache = new ConcurrentHashMap<>();
 
-    public ValkeyLinkListCache(
-            StringRedisTemplate redisTemplate, ObjectMapper objectMapper, LinksCacheProperties properties) {
+    public ValkeyLinkListCache(StringRedisTemplate redisTemplate, LinksCacheProperties properties) {
         this.redisTemplate = redisTemplate;
-        this.objectMapper = objectMapper;
+        this.objectMapper = JsonMapper.builder().findAndAddModules().build();
         this.properties = properties;
     }
 
