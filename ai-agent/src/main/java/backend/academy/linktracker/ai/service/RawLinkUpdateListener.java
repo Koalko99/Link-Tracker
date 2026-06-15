@@ -13,20 +13,20 @@ import org.springframework.stereotype.Service;
 public class RawLinkUpdateListener {
     private final ObjectMapper objectMapper;
     private final LinkUpdateProcessor processor;
-    private final ProcessedLinkUpdatePublisher publisher;
+    private final LinkUpdateGroupingService groupingService;
 
     public RawLinkUpdateListener(
-            ObjectMapper objectMapper, LinkUpdateProcessor processor, ProcessedLinkUpdatePublisher publisher) {
+            ObjectMapper objectMapper, LinkUpdateProcessor processor, LinkUpdateGroupingService groupingService) {
         this.objectMapper = objectMapper;
         this.processor = processor;
-        this.publisher = publisher;
+        this.groupingService = groupingService;
     }
 
     @KafkaListener(topics = "${app.kafka.raw-updates-topic:link.raw-updates}")
     public void receive(@Payload String payload) {
         try {
             IncomingLinkUpdate update = objectMapper.readValue(payload, IncomingLinkUpdate.class);
-            processor.process(update).ifPresent(publisher::publish);
+            processor.process(update).ifPresent(groupingService::accept);
         } catch (JsonProcessingException e) {
             log.warn("raw_link_update_deserialization_failed payload={}", payload, e);
         }

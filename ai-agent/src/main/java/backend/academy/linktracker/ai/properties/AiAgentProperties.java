@@ -20,6 +20,12 @@ public class AiAgentProperties {
     @Valid
     private Summarization summarization = new Summarization();
 
+    @Valid
+    private Prioritization prioritization = new Prioritization();
+
+    @Valid
+    private Grouping grouping = new Grouping();
+
     @Getter
     @Setter
     public static class Filtering {
@@ -35,5 +41,19 @@ public class AiAgentProperties {
     public static class Summarization {
         @Min(1)
         private int threshold = 500;
+    }
+
+    @Getter
+    @Setter
+    public static class Prioritization {
+        private List<String> highKeywords = new ArrayList<>(List.of("critical", "urgent", "breaking", "security"));
+        private List<String> lowKeywords = new ArrayList<>(List.of("minor", "typo", "chore", "docs"));
+    }
+
+    @Getter
+    @Setter
+    public static class Grouping {
+        @Min(1)
+        private long windowMs = 30000;
     }
 }

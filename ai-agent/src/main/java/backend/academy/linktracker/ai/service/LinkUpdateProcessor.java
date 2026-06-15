@@ -1,7 +1,6 @@
 package backend.academy.linktracker.ai.service;
 
 import backend.academy.linktracker.ai.model.IncomingLinkUpdate;
-import backend.academy.linktracker.ai.model.Priority;
 import backend.academy.linktracker.ai.model.ProcessedLinkUpdate;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -10,10 +9,13 @@ import org.springframework.stereotype.Service;
 public class LinkUpdateProcessor {
     private final LinkUpdateFilter filter;
     private final LinkUpdateSummarizer summarizer;
+    private final LinkUpdatePrioritizer prioritizer;
 
-    public LinkUpdateProcessor(LinkUpdateFilter filter, LinkUpdateSummarizer summarizer) {
+    public LinkUpdateProcessor(
+            LinkUpdateFilter filter, LinkUpdateSummarizer summarizer, LinkUpdatePrioritizer prioritizer) {
         this.filter = filter;
         this.summarizer = summarizer;
+        this.prioritizer = prioritizer;
     }
 
     public Optional<ProcessedLinkUpdate> process(IncomingLinkUpdate update) {
@@ -25,6 +27,6 @@ public class LinkUpdateProcessor {
                 update.url(),
                 summarizer.summarize(update.description()),
                 update.tgChatIds(),
-                Priority.HIGH));
+                prioritizer.prioritize(update.description())));
     }
 }
