@@ -62,3 +62,19 @@ app:
   github:
     api-url: ${GITHUB_API_URL:https://api.github.com}
     token: ${GITHUB_TOKEN:} # Use env variable. DO NOT KEEP TOKEN HERE
+  http-client:
+    timeout: ${APP_HTTP_TIMEOUT:2s}
+    retry:
+      max-attempts: ${APP_HTTP_RETRY_MAX_ATTEMPTS:3}
+      backoff: ${APP_HTTP_RETRY_BACKOFF:500ms}
+      retryable-statuses: ${APP_HTTP_RETRYABLE_STATUSES:500,502,503,504}
+    circuit-breaker:
+      sliding-window-size: ${APP_HTTP_CB_SLIDING_WINDOW_SIZE:10}
+      minimum-number-of-calls: ${APP_HTTP_CB_MINIMUM_CALLS:5}
+      failure-rate-threshold: ${APP_HTTP_CB_FAILURE_RATE_THRESHOLD:100}
+      permitted-calls-in-half-open-state: ${APP_HTTP_CB_HALF_OPEN_CALLS:5}
+      wait-duration-in-open-state: ${APP_HTTP_CB_OPEN_WAIT:1s}
+  rate-limiter:
+    enabled: ${APP_RATE_LIMITER_ENABLED:true}
+    limit-for-period: ${APP_RATE_LIMITER_LIMIT_FOR_PERIOD:60}
+    limit-refresh-period: ${APP_RATE_LIMITER_REFRESH_PERIOD:1m}

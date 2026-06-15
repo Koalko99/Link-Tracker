@@ -59,6 +59,7 @@
         <modernizer.version>3.2.0</modernizer.version>
         <opentelemetry-instrumentation.version>2.24.0</opentelemetry-instrumentation.version>
         <protobuf-java.version>4.33.4</protobuf-java.version>
+        <resilience4j.version>2.3.0</resilience4j.version>
         <spotbugs.version>4.9.8</spotbugs.version>
         <spring-ai.version>2.0.0-M2</spring-ai.version>
         <spring-cloud.version>2025.1.1</spring-cloud.version>
@@ -108,6 +109,21 @@
                 <groupId>com.google.errorprone</groupId>
                 <artifactId>error_prone_annotations</artifactId>
                 <version>2.41.0</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-circuitbreaker</artifactId>
+                <version>${resilience4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-ratelimiter</artifactId>
+                <version>${resilience4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-retry</artifactId>
+                <version>${resilience4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.grpc</groupId>
