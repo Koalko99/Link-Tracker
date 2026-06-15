@@ -28,8 +28,8 @@ app:
   notification:
     transport: ${APP_NOTIFICATION_TRANSPORT:KAFKA}
   kafka:
-    updates-topic: ${APP_KAFKA_UPDATES_TOPIC:link-updates}
-    dlq-topic: ${APP_KAFKA_DLQ_TOPIC:link-updates-dlq}
+    processed-updates-topic: ${APP_KAFKA_PROCESSED_UPDATES_TOPIC:link.processed-updates}
+    dlq-topic: ${APP_KAFKA_DLQ_TOPIC:link.processed-updates-dlq}
     retry-attempts: ${APP_KAFKA_RETRY_ATTEMPTS:3}
     retry-backoff: ${APP_KAFKA_RETRY_BACKOFF:500ms}
   grpc:

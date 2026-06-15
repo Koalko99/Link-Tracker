@@ -43,7 +43,7 @@ app:
   notification:
     transport: ${APP_NOTIFICATION_TRANSPORT:KAFKA}
   kafka:
-    updates-topic: ${APP_KAFKA_UPDATES_TOPIC:link-updates}
+    raw-updates-topic: ${APP_KAFKA_RAW_UPDATES_TOPIC:link.raw-updates}
   cache:
     links:
       enabled: ${APP_LINKS_CACHE_ENABLED:true}

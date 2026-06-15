@@ -49,6 +49,7 @@ class KafkaLinkUpdateSenderTest {
             assertThat(message)
                     .contains("\"url\":\"https://github.com/acme/app\"")
                     .contains("\"description\":\"Kafka update\"")
+                    .contains("\"author\":null")
                     .contains("\"tgChatIds\":[123]");
         }
     }

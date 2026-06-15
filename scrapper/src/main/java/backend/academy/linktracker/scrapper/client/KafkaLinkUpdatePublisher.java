@@ -12,7 +12,7 @@ public class KafkaLinkUpdatePublisher {
 
     public KafkaLinkUpdatePublisher(
             KafkaTemplate<String, LinkUpdate> kafkaTemplate,
-            @Value("${app.kafka.updates-topic:link-updates}") String topic) {
+            @Value("${app.kafka.raw-updates-topic:link.raw-updates}") String topic) {
         this.kafkaTemplate = kafkaTemplate;
         this.topic = topic;
     }

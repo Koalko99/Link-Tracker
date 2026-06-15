@@ -17,7 +17,7 @@ public class KafkaLinkUpdateListener {
         this.deliveryService = deliveryService;
     }
 
-    @KafkaListener(topics = "${app.kafka.updates-topic:link-updates}")
+    @KafkaListener(topics = "${app.kafka.processed-updates-topic:link.processed-updates}")
     public void receive(@Payload LinkUpdate update) {
         if (update == null) {
             throw new IllegalArgumentException("link update payload is required");

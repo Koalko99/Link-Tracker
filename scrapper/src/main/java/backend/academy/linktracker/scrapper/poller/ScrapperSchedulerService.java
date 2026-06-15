@@ -99,6 +99,7 @@ public class ScrapperSchedulerService {
                     trackedLink.link().getId(),
                     trackedLink.link().getUrl(),
                     formatter.format(event),
+                    event.username(),
                     List.of(trackedLink.chatId())));
         }
     }

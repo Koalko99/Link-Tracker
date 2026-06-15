@@ -32,7 +32,7 @@ import org.wiremock.spring.EnableWireMock;
 @EnableWireMock
 @Testcontainers(disabledWithoutDocker = true)
 class KafkaLinkUpdateIntegrationTest {
-    private static final String UPDATES_TOPIC = "test-link-updates";
+    private static final String UPDATES_TOPIC = "test-link-processed-updates";
 
     @Container
     static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
@@ -44,7 +44,7 @@ class KafkaLinkUpdateIntegrationTest {
     static void kafkaProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("app.notification.transport", () -> "KAFKA");
-        registry.add("app.kafka.updates-topic", () -> UPDATES_TOPIC);
+        registry.add("app.kafka.processed-updates-topic", () -> UPDATES_TOPIC);
         registry.add("app.kafka.dlq-topic", () -> "test-link-updates-dlq");
         registry.add("app.kafka.retry-attempts", () -> "1");
     }

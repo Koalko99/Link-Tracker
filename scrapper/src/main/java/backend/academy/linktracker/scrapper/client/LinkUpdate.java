@@ -6,14 +6,20 @@ public class LinkUpdate {
     private Long id;
     private String url;
     private String description;
+    private String author;
     private List<Long> tgChatIds;
 
     public LinkUpdate() {}
 
     public LinkUpdate(Long id, String url, String description, List<Long> tgChatIds) {
+        this(id, url, description, null, tgChatIds);
+    }
+
+    public LinkUpdate(Long id, String url, String description, String author, List<Long> tgChatIds) {
         this.id = id;
         this.url = url;
         this.description = description;
+        this.author = author;
         this.tgChatIds = tgChatIds;
     }
 
@@ -39,6 +45,14 @@ public class LinkUpdate {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getAuthor() {
+        return author;
+    }
+
+    public void setAuthor(String author) {
+        this.author = author;
     }
 
     public List<Long> getTgChatIds() {

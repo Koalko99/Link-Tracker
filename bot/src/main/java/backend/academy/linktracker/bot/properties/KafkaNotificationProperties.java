@@ -9,8 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Setter
 @ConfigurationProperties(prefix = "app.kafka")
 public class KafkaNotificationProperties {
-    private String updatesTopic = "link-updates";
-    private String dlqTopic = "link-updates-dlq";
+    private String processedUpdatesTopic = "link.processed-updates";
+    private String dlqTopic = "link.processed-updates-dlq";
     private long retryAttempts = 3;
     private Duration retryBackoff = Duration.ofMillis(500);
 }
