@@ -41,6 +41,7 @@ services:
       APP_RATE_LIMITER_REFRESH_PERIOD: ${APP_RATE_LIMITER_REFRESH_PERIOD:-1m}
     ports:
       - "8080:8080"
+      - "8011:8011"
       - "${BOT_GRPC_PORT:-9090}:${BOT_GRPC_PORT:-9090}"
     depends_on:
       scrapper:
@@ -174,6 +175,39 @@ services:
         --create --if-not-exists --topic ${APP_KAFKA_DLQ_TOPIC:-link.processed-updates-dlq}
         --partitions 1 --replication-factor 1
 
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      bot:
+        condition: service_started
+      scrapper:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana-oss:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: false
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+
   valkey-1:
     <<: *valkey-common
     environment:
@@ -225,3 +259,5 @@ volumes:
   valkey-1-data:
   valkey-2-data:
   valkey-3-data:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,22 @@
+# RED metrics
+sum by (application, method, uri) (rate(http_server_requests_seconds_count{application=~"$application"}[5m]))
+sum by (application, status) (rate(http_server_requests_seconds_count{application=~"$application", status=~"5.."}[5m]))
+histogram_quantile(0.95, sum by (le, application) (rate(http_server_requests_seconds_bucket{application=~"$application"}[5m])))
+histogram_quantile(0.99, sum by (le, application) (rate(http_server_requests_seconds_bucket{application=~"$application"}[5m])))
+
+# JVM memory
+sum by (application, area) (jvm_memory_used_bytes{application=~"$application"})
+sum(jvm_memory_used_bytes{area="heap"}) by (application) / sum(jvm_memory_max_bytes{area="heap"}) by (application)
+
+# Business metrics
+sum by (command) (rate(command_requests_total{application=~"$application", service_type=~"$service_type"}[5m]))
+sum by (tracked_source) (links_on_track_total{application=~"$application", service_type=~"$service_type"})
+histogram_quantile(0.50, sum by (le, scope_type) (rate(request_duration_ms_total_bucket{scope="external_source"}[5m])))
+histogram_quantile(0.95, sum by (le, scope_type) (rate(request_duration_ms_total_bucket{scope="external_source"}[5m])))
+histogram_quantile(0.99, sum by (le, scope_type) (rate(request_duration_ms_total_bucket{scope="external_source"}[5m])))
+histogram_quantile(0.50, sum by (le, scope_type) (rate(command_duration_ms_total_bucket{application=~"$application", service_type=~"$service_type"}[5m])))
+histogram_quantile(0.95, sum by (le, scope_type) (rate(command_duration_ms_total_bucket{application=~"$application", service_type=~"$service_type"}[5m])))
+histogram_quantile(0.99, sum by (le, scope_type) (rate(command_duration_ms_total_bucket{application=~"$application", service_type=~"$service_type"}[5m])))
+sum(rate(telegram_updates_total{application=~"$application", service_type=~"$service_type"}[5m]))
+sum(rate(telegram_api_requests_total{application=~"$application"}[5m]))
+sum(rate(sent_notification_total{application=~"$application"}[5m]))
