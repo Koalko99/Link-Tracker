@@ -5,8 +5,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import backend.academy.linktracker.scrapper.client.HttpResilience;
 import backend.academy.linktracker.scrapper.client.StackOverflowClient;
 import backend.academy.linktracker.scrapper.model.Link;
+import backend.academy.linktracker.scrapper.properties.HttpClientResilienceProperties;
 import backend.academy.linktracker.scrapper.properties.StackoverflowProperties;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.util.List;
@@ -54,7 +56,8 @@ class StackOverflowPollerServiceTest {
                 .willReturn(aResponse()
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"items\":[]}")));
-        StackOverflowPollerService service = new StackOverflowPollerService(new StackOverflowClient(properties()));
+        StackOverflowPollerService service =
+                new StackOverflowPollerService(new StackOverflowClient(properties(), resilience()));
 
         PollingResult result = service.poll(new Link(
                 1L,
@@ -76,5 +79,9 @@ class StackOverflowPollerServiceTest {
         StackoverflowProperties properties = new StackoverflowProperties();
         properties.setApiUrl(wireMock.baseUrl());
         return properties;
+    }
+
+    private static HttpResilience resilience() {
+        return new HttpResilience(new HttpClientResilienceProperties());
     }
 }

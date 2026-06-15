@@ -8,18 +8,22 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 @Component
 public class StackOverflowClient {
+    private static final String CLIENT_NAME = "stackoverflow";
+
     private final WebClient client;
+    private final HttpResilience resilience;
     private final String key;
     private final String accessToken;
 
-    public StackOverflowClient(StackoverflowProperties properties) {
+    public StackOverflowClient(StackoverflowProperties properties, HttpResilience resilience) {
         this.client = WebClient.builder().baseUrl(properties.getApiUrl()).build();
+        this.resilience = resilience;
         this.key = properties.getKey();
         this.accessToken = properties.getAccessToken();
     }
 
     public String fetchLastUpdated(String questionId) {
-        StackOverflowQuestionsResponse response = client.get()
+        StackOverflowQuestionsResponse response = resilience.execute(CLIENT_NAME, () -> client.get()
                 .uri(uriBuilder -> {
                     var builder = uriBuilder
                             .path("/questions/{id}")
@@ -35,7 +39,8 @@ public class StackOverflowClient {
                 })
                 .retrieve()
                 .bodyToMono(StackOverflowQuestionsResponse.class)
-                .block();
+                .timeout(resilience.timeout())
+                .block());
 
         if (response == null || response.items() == null || response.items().isEmpty()) {
             return "";
@@ -44,12 +49,13 @@ public class StackOverflowClient {
     }
 
     public StackOverflowQuestionResponse fetchQuestion(String questionId) {
-        StackOverflowQuestionsResponse response = client.get()
+        StackOverflowQuestionsResponse response = resilience.execute(CLIENT_NAME, () -> client.get()
                 .uri(uriBuilder -> addAuth(uriBuilder.path("/questions/{id}").queryParam("site", "stackoverflow"))
                         .build(questionId))
                 .retrieve()
                 .bodyToMono(StackOverflowQuestionsResponse.class)
-                .block();
+                .timeout(resilience.timeout())
+                .block());
         if (response == null || response.items() == null || response.items().isEmpty()) {
             return null;
         }
@@ -57,7 +63,7 @@ public class StackOverflowClient {
     }
 
     public List<StackOverflowAnswerResponse> fetchAnswers(String questionId) {
-        StackOverflowAnswersResponse response = client.get()
+        StackOverflowAnswersResponse response = resilience.execute(CLIENT_NAME, () -> client.get()
                 .uri(uriBuilder -> addAuth(uriBuilder
                                 .path("/questions/{id}/answers")
                                 .queryParam("site", "stackoverflow")
@@ -68,12 +74,13 @@ public class StackOverflowClient {
                         .build(questionId))
                 .retrieve()
                 .bodyToMono(StackOverflowAnswersResponse.class)
-                .block();
+                .timeout(resilience.timeout())
+                .block());
         return response == null || response.items() == null ? List.of() : response.items();
     }
 
     public List<StackOverflowCommentResponse> fetchComments(String questionId) {
-        StackOverflowCommentsResponse response = client.get()
+        StackOverflowCommentsResponse response = resilience.execute(CLIENT_NAME, () -> client.get()
                 .uri(uriBuilder -> addAuth(uriBuilder
                                 .path("/questions/{id}/comments")
                                 .queryParam("site", "stackoverflow")
@@ -84,7 +91,8 @@ public class StackOverflowClient {
                         .build(questionId))
                 .retrieve()
                 .bodyToMono(StackOverflowCommentsResponse.class)
-                .block();
+                .timeout(resilience.timeout())
+                .block());
         return response == null || response.items() == null ? List.of() : response.items();
     }
 

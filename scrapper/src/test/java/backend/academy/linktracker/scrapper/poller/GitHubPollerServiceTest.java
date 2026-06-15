@@ -6,8 +6,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import backend.academy.linktracker.scrapper.client.GitHubClient;
+import backend.academy.linktracker.scrapper.client.HttpResilience;
 import backend.academy.linktracker.scrapper.model.Link;
 import backend.academy.linktracker.scrapper.properties.GithubProperties;
+import backend.academy.linktracker.scrapper.properties.HttpClientResilienceProperties;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -47,7 +49,7 @@ class GitHubPollerServiceTest {
                 .willReturn(aResponse()
                         .withHeader("Content-Type", "application/json")
                         .withBody("[]")));
-        GitHubPollerService service = new GitHubPollerService(new GitHubClient(githubProperties()));
+        GitHubPollerService service = new GitHubPollerService(new GitHubClient(githubProperties(), resilience()));
 
         PollingResult result =
                 service.poll(new Link(1L, "https://github.com/acme/app", List.of(), List.of(), "2026-06-09T12:00:00Z"));
@@ -66,5 +68,9 @@ class GitHubPollerServiceTest {
         GithubProperties properties = new GithubProperties();
         properties.setApiUrl(wireMock.baseUrl());
         return properties;
+    }
+
+    private static HttpResilience resilience() {
+        return new HttpResilience(new HttpClientResilienceProperties());
     }
 }

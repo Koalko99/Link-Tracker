@@ -11,16 +11,20 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 @Component
 public class GitHubClient {
+    private static final String CLIENT_NAME = "github";
+
     private final WebClient client;
+    private final HttpResilience resilience;
     private final String token;
 
-    public GitHubClient(GithubProperties properties) {
+    public GitHubClient(GithubProperties properties, HttpResilience resilience) {
         this.client = WebClient.builder()
                 .baseUrl(properties.getApiUrl())
                 .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
                 .defaultHeader(HttpHeaders.USER_AGENT, "link-tracker-scrapper")
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .build();
+        this.resilience = resilience;
         this.token = properties.getToken();
     }
 
@@ -29,8 +33,12 @@ public class GitHubClient {
         if (token != null && !token.isBlank()) {
             request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         }
-        GitHubRepositoryResponse response =
-                request.retrieve().bodyToMono(GitHubRepositoryResponse.class).block();
+        WebClient.RequestHeadersSpec<?> finalRequest = request;
+        GitHubRepositoryResponse response = resilience.execute(CLIENT_NAME, () -> finalRequest
+                .retrieve()
+                .bodyToMono(GitHubRepositoryResponse.class)
+                .timeout(resilience.timeout())
+                .block());
         return response == null ? "" : response.pushedAt();
     }
 
@@ -60,8 +68,13 @@ public class GitHubClient {
         if (token != null && !token.isBlank()) {
             request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         }
-        List<T> response =
-                request.retrieve().bodyToFlux(elementType).collectList().block();
+        WebClient.RequestHeadersSpec<?> finalRequest = request;
+        List<T> response = resilience.execute(CLIENT_NAME, () -> finalRequest
+                .retrieve()
+                .bodyToFlux(elementType)
+                .collectList()
+                .timeout(resilience.timeout())
+                .block());
         return response == null ? List.of() : response;
     }
 
