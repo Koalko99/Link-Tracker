@@ -2,6 +2,7 @@ package backend.academy.linktracker.bot.services;
 
 import backend.academy.linktracker.bot.commands.Command;
 import backend.academy.linktracker.bot.dto.UserState;
+import backend.academy.linktracker.bot.metrics.BotMetrics;
 import com.pengrad.telegrambot.model.Update;
 import java.util.List;
 import java.util.Map;
@@ -16,13 +17,18 @@ public class BotDispatcher {
     private final Command unknownCommand;
     private final Command messageHandler;
     private final UserStateService stateService;
+    private final BotMetrics metrics;
 
     public BotDispatcher(List<Command> commands) {
-        this(commands, new UserStateService());
+        this(commands, new UserStateService(), null);
+    }
+
+    public BotDispatcher(List<Command> commands, UserStateService stateService) {
+        this(commands, stateService, null);
     }
 
     @Autowired
-    public BotDispatcher(List<Command> commands, UserStateService stateService) {
+    public BotDispatcher(List<Command> commands, UserStateService stateService, BotMetrics metrics) {
         this.commandMap = commands.stream()
                 .filter(c -> !c.name().equals("unknown"))
                 .filter(c -> !c.name().equals("message"))
@@ -37,6 +43,7 @@ public class BotDispatcher {
                 .findFirst()
                 .orElse(this.unknownCommand);
         this.stateService = stateService;
+        this.metrics = metrics;
     }
 
     public String dispatch(Update update) {
@@ -49,14 +56,15 @@ public class BotDispatcher {
 
         if (stateService.getUserState(update.message().chat().id()) != UserState.FREE) {
             if (!text.startsWith("/")) {
-                return messageHandler.handle(update);
+                return handleWithMetrics(messageHandler, update);
             }
             if (!commandName.equals("/cancel")) {
                 stateService.clear(update.message().chat().id());
             }
         }
 
-        return commandMap.getOrDefault(commandName, unknownCommand).handle(update);
+        Command command = commandMap.getOrDefault(commandName, unknownCommand);
+        return handleWithMetrics(command, update);
     }
 
     private static String normalizeCommandName(String commandName) {
@@ -68,5 +76,16 @@ public class BotDispatcher {
 
     public List<Command> getCommands() {
         return commandMap.values().stream().toList();
+    }
+
+    private String handleWithMetrics(Command command, Update update) {
+        long startedNanos = System.nanoTime();
+        try {
+            return command.handle(update);
+        } finally {
+            if (metrics != null) {
+                metrics.recordCommand(command.name(), startedNanos);
+            }
+        }
     }
 }

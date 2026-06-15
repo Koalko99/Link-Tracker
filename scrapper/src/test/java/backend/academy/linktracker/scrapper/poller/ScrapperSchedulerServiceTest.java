@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import backend.academy.linktracker.scrapper.client.LinkUpdate;
 import backend.academy.linktracker.scrapper.client.LinkUpdateSender;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.model.Link;
 import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.properties.SchedulerProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,8 +26,9 @@ class ScrapperSchedulerServiceTest {
         SchedulerProperties properties = new SchedulerProperties();
         properties.setBatchSize(100);
         properties.setThreads(2);
+        ScrapperMetrics metrics = new ScrapperMetrics(new SimpleMeterRegistry(), repository);
         ScrapperSchedulerService scheduler = new ScrapperSchedulerService(
-                repository, List.of(new TestHandler()), sender, new LinkUpdateMessageFormatter(), properties);
+                repository, List.of(new TestHandler()), sender, new LinkUpdateMessageFormatter(), properties, metrics);
 
         scheduler.processBatch(List.of(
                 new TrackedLink(1L, new Link(1L, "https://example.com/fail", List.of(), List.of(), "")),

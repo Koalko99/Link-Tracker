@@ -2,6 +2,7 @@ package backend.academy.linktracker.scrapper.poller;
 
 import backend.academy.linktracker.scrapper.client.LinkUpdate;
 import backend.academy.linktracker.scrapper.client.LinkUpdateSender;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.properties.SchedulerProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
@@ -24,18 +25,21 @@ public class ScrapperSchedulerService {
     private final LinkUpdateSender updateSender;
     private final LinkUpdateMessageFormatter formatter;
     private final SchedulerProperties properties;
+    private final ScrapperMetrics metrics;
 
     public ScrapperSchedulerService(
             LinkRepository linkRepository,
             List<LinkUpdateHandler> handlers,
             LinkUpdateSender updateSender,
             LinkUpdateMessageFormatter formatter,
-            SchedulerProperties properties) {
+            SchedulerProperties properties,
+            ScrapperMetrics metrics) {
         this.linkRepository = linkRepository;
         this.handlers = handlers;
         this.updateSender = updateSender;
         this.formatter = formatter;
         this.properties = properties;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${app.scheduler.interval:PT30S}")
@@ -43,7 +47,13 @@ public class ScrapperSchedulerService {
         int offset = 0;
         int batchSize = properties.getBatchSize();
         while (true) {
-            List<TrackedLink> batch = linkRepository.getTrackedLinks(batchSize, offset);
+            long startedNanos = System.nanoTime();
+            List<TrackedLink> batch;
+            try {
+                batch = linkRepository.getTrackedLinks(batchSize, offset);
+            } finally {
+                metrics.recordDuration("database", "links", startedNanos);
+            }
             if (batch.isEmpty()) {
                 return;
             }
@@ -89,10 +99,19 @@ public class ScrapperSchedulerService {
         if (handler.isEmpty()) {
             return;
         }
-        PollingResult result = handler.orElseThrow().poll(trackedLink.link());
+        String source = ScrapperMetrics.trackedSource(trackedLink.link().getUrl());
+        long startedNanos = System.nanoTime();
+        PollingResult result;
+        try {
+            result = handler.orElseThrow().poll(trackedLink.link());
+        } finally {
+            metrics.recordDuration("external_source", source, startedNanos);
+        }
         if (!result.lastUpdated().equals(trackedLink.link().getLastUpdated())) {
+            long updateStartedNanos = System.nanoTime();
             linkRepository.updateLastUpdated(
                     trackedLink.chatId(), trackedLink.link().getUrl(), result.lastUpdated());
+            metrics.recordDuration("database", "links", updateStartedNanos);
         }
         for (LinkUpdateEvent event : result.updates()) {
             updateSender.send(new LinkUpdate(

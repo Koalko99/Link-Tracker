@@ -1,5 +1,6 @@
 package backend.academy.linktracker.scrapper.controller;
 
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.repository.ChatRepository;
 import backend.academy.linktracker.scrapper.service.LinkService;
 import java.net.URI;
@@ -18,14 +19,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScrapperController {
     private final ChatRepository chatRepo;
     private final LinkService linkService;
+    private final ScrapperMetrics metrics;
 
-    public ScrapperController(ChatRepository chatRepo, LinkService linkService) {
+    public ScrapperController(ChatRepository chatRepo, LinkService linkService, ScrapperMetrics metrics) {
         this.chatRepo = chatRepo;
         this.linkService = linkService;
+        this.metrics = metrics;
     }
 
     @PostMapping("/tg-chat/{id}")
     public ResponseEntity<?> registerChat(@PathVariable Long id) {
+        metrics.recordApiRequest("bot");
         if (id == null || id <= 0) {
             return error("Некорректный id чата", HttpStatus.BAD_REQUEST);
         }
@@ -38,6 +42,7 @@ public class ScrapperController {
 
     @DeleteMapping("/tg-chat/{id}")
     public ResponseEntity<?> deleteChat(@PathVariable Long id) {
+        metrics.recordApiRequest("bot");
         if (chatRepo.delete(id) == null) {
             return error("Чат не существует", HttpStatus.NOT_FOUND);
         }
@@ -46,6 +51,7 @@ public class ScrapperController {
 
     @GetMapping("/links")
     public ResponseEntity<?> listLinks(@RequestHeader("Tg-Chat-Id") Long chatId) {
+        metrics.recordApiRequest("bot");
         if (chatRepo.find(chatId) == null) {
             return error("Чат не существует", HttpStatus.NOT_FOUND);
         }
@@ -55,6 +61,7 @@ public class ScrapperController {
 
     @PostMapping("/links")
     public ResponseEntity<?> addLink(@RequestHeader("Tg-Chat-Id") Long chatId, @RequestBody AddLinkRequest request) {
+        metrics.recordApiRequest("bot");
         if (chatRepo.find(chatId) == null) {
             return error("Чат не существует", HttpStatus.NOT_FOUND);
         }
@@ -71,6 +78,7 @@ public class ScrapperController {
     @DeleteMapping("/links")
     public ResponseEntity<?> removeLink(
             @RequestHeader("Tg-Chat-Id") Long chatId, @RequestBody RemoveLinkRequest request) {
+        metrics.recordApiRequest("bot");
         if (chatRepo.find(chatId) == null) {
             return error("Чат не существует", HttpStatus.NOT_FOUND);
         }

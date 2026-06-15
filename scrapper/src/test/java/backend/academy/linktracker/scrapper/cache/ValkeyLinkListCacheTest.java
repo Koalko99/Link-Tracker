@@ -5,11 +5,13 @@ import static org.awaitility.Awaitility.await;
 
 import backend.academy.linktracker.scrapper.controller.LinkResponse;
 import backend.academy.linktracker.scrapper.controller.ListLinksResponse;
+import backend.academy.linktracker.scrapper.metrics.ScrapperMetrics;
 import backend.academy.linktracker.scrapper.model.Link;
 import backend.academy.linktracker.scrapper.model.TrackedLink;
 import backend.academy.linktracker.scrapper.properties.LinksCacheProperties;
 import backend.academy.linktracker.scrapper.repository.LinkRepository;
 import backend.academy.linktracker.scrapper.service.LinkService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -106,7 +108,7 @@ class ValkeyLinkListCacheTest {
     void listLinksUsesCachedValueUntilSubscriptionChanges() {
         CountingLinkRepository repository = new CountingLinkRepository();
         repository.addLink(CHAT_ID, URL, List.of("java"), List.of());
-        LinkService service = new LinkService(repository, cache);
+        LinkService service = new LinkService(repository, cache, metrics(repository));
 
         assertThat(service.listLinks(CHAT_ID).size()).isEqualTo(1);
         assertThat(service.listLinks(CHAT_ID).size()).isEqualTo(1);
@@ -122,7 +124,7 @@ class ValkeyLinkListCacheTest {
     void removeLinkInvalidatesCachedList() {
         CountingLinkRepository repository = new CountingLinkRepository();
         repository.addLink(CHAT_ID, URL, List.of(), List.of());
-        LinkService service = new LinkService(repository, cache);
+        LinkService service = new LinkService(repository, cache, metrics(repository));
 
         assertThat(service.listLinks(CHAT_ID).size()).isEqualTo(1);
         service.removeLink(CHAT_ID, URL);
@@ -141,6 +143,10 @@ class ValkeyLinkListCacheTest {
     private static ListLinksResponse response(String url) {
         List<LinkResponse> links = List.of(new LinkResponse(1L, url, List.of("java"), List.of()));
         return new ListLinksResponse(links, links.size());
+    }
+
+    private static ScrapperMetrics metrics(LinkRepository repository) {
+        return new ScrapperMetrics(new SimpleMeterRegistry(), repository);
     }
 
     private static class CountingLinkRepository implements LinkRepository {

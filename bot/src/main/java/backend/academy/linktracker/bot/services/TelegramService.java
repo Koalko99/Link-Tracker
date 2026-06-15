@@ -1,6 +1,7 @@
 package backend.academy.linktracker.bot.services;
 
 import backend.academy.linktracker.bot.commands.Command;
+import backend.academy.linktracker.bot.metrics.BotMetrics;
 import com.pengrad.telegrambot.TelegramBot;
 import com.pengrad.telegrambot.UpdatesListener;
 import com.pengrad.telegrambot.model.BotCommand;
@@ -22,10 +23,12 @@ public class TelegramService {
 
     private final TelegramBot telegramBot;
     private final BotDispatcher dispatcher;
+    private final BotMetrics metrics;
 
-    public TelegramService(TelegramBot telegramBot, BotDispatcher dispatcher) {
+    public TelegramService(TelegramBot telegramBot, BotDispatcher dispatcher, BotMetrics metrics) {
         this.telegramBot = telegramBot;
         this.dispatcher = dispatcher;
+        this.metrics = metrics;
     }
 
     @PostConstruct
@@ -63,6 +66,7 @@ public class TelegramService {
         if (update.message() == null) {
             return;
         }
+        metrics.recordTelegramUpdate();
 
         long chatId = update.message().chat().id();
         String username = update.message().chat().username();
@@ -73,6 +77,7 @@ public class TelegramService {
         String response = dispatcher.dispatch(update);
 
         if (response != null) {
+            metrics.recordTelegramRequest();
             telegramBot.execute(new SendMessage(chatId, response));
         }
     }
