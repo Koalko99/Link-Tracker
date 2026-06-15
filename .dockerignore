@@ -4,6 +4,12 @@
 .m2
 target
 **/target
+!ai-agent/target/
+!ai-agent/target/*.jar
+!bot/target/
+!bot/target/*.jar
+!scrapper/target/
+!scrapper/target/*.jar
 *.iml
 *.iws
 *.ipr
