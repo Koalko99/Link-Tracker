@@ -39,3 +39,7 @@ app:
     token: ${TELEGRAM_TOKEN} # Use env variable. DO NOT KEEP TOKEN HERE
     update-listener-sleep: 1s
     debug: false
+  rate-limiter:
+    enabled: ${APP_RATE_LIMITER_ENABLED:true}
+    limit-for-period: ${APP_RATE_LIMITER_LIMIT_FOR_PERIOD:60}
+    limit-refresh-period: ${APP_RATE_LIMITER_REFRESH_PERIOD:1m}
