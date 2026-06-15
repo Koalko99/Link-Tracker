@@ -18,8 +18,12 @@ class LinkUpdateProcessorTest {
         properties.getFiltering().setExcludedAuthors(List.of("bot-user"));
         properties.getFiltering().setMinLength(20);
         properties.getSummarization().setThreshold(30);
+        properties.getPrioritization().setHighKeywords(List.of("critical", "urgent", "security"));
+        properties.getPrioritization().setLowKeywords(List.of("minor", "typo", "docs"));
         processor = new LinkUpdateProcessor(
-                new LinkUpdateFilter(properties), new ThresholdLinkUpdateSummarizer(properties));
+                new LinkUpdateFilter(properties),
+                new ThresholdLinkUpdateSummarizer(properties),
+                new LinkUpdatePrioritizer(properties));
     }
 
     @Test
@@ -47,8 +51,10 @@ class LinkUpdateProcessorTest {
     void acceptsValidUpdate() {
         IncomingLinkUpdate update = update("Important update with enough content", "alice");
 
-        assertThat(processor.process(update)).hasValueSatisfying(processed -> assertThat(processed.description())
-                .isEqualTo("Important update with enough c..."));
+        assertThat(processor.process(update)).hasValueSatisfying(processed -> {
+            assertThat(processed.description()).isEqualTo("Important update with enough c...");
+            assertThat(processed.priority()).isEqualTo(backend.academy.linktracker.ai.model.Priority.MEDIUM);
+        });
     }
 
     @Test
@@ -65,6 +71,30 @@ class LinkUpdateProcessorTest {
 
         assertThat(processor.process(update)).hasValueSatisfying(processed -> assertThat(processed.description())
                 .isEqualTo("Short but valid update text"));
+    }
+
+    @Test
+    void prioritizesHighKeywordAsHigh() {
+        IncomingLinkUpdate update = update("Critical bug fix with enough content", "alice");
+
+        assertThat(processor.process(update)).hasValueSatisfying(processed -> assertThat(processed.priority())
+                .isEqualTo(backend.academy.linktracker.ai.model.Priority.HIGH));
+    }
+
+    @Test
+    void prioritizesUpdateWithoutKeywordsAsMedium() {
+        IncomingLinkUpdate update = update("Regular product update with enough content", "alice");
+
+        assertThat(processor.process(update)).hasValueSatisfying(processed -> assertThat(processed.priority())
+                .isEqualTo(backend.academy.linktracker.ai.model.Priority.MEDIUM));
+    }
+
+    @Test
+    void prioritizesLowKeywordAsLow() {
+        IncomingLinkUpdate update = update("Fix typo in readme with enough content", "alice");
+
+        assertThat(processor.process(update)).hasValueSatisfying(processed -> assertThat(processed.priority())
+                .isEqualTo(backend.academy.linktracker.ai.model.Priority.LOW));
     }
 
     private static IncomingLinkUpdate update(String description, String author) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -41,13 +42,16 @@ class RawLinkUpdateKafkaIntegrationTest {
         registry.add("ai-agent.filtering.stop-words", () -> "spam,ads,promo");
         registry.add("ai-agent.filtering.excluded-authors", () -> "bot-user");
         registry.add("ai-agent.filtering.min-length", () -> "20");
-        registry.add("ai-agent.summarization.threshold", () -> "30");
+        registry.add("ai-agent.summarization.threshold", () -> "200");
+        registry.add("ai-agent.prioritization.high-keywords", () -> "critical,urgent,security");
+        registry.add("ai-agent.prioritization.low-keywords", () -> "minor,typo,docs");
+        registry.add("ai-agent.grouping.window-ms", () -> "100");
     }
 
     @Test
     void receivesAndProcessesValidRawUpdate() {
         sendRaw("""
-                {"id":123,"url":"https://github.com/acme/app","description":"Important update with enough content","author":"alice","tgChatIds":[111,222]}
+                {"id":123,"url":"https://github.com/acme/app","description":"Critical update with enough content","author":"alice","tgChatIds":[111]}
                 """);
 
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProperties())) {
@@ -57,10 +61,25 @@ class RawLinkUpdateKafkaIntegrationTest {
                 String message = pollMessageContaining(consumer, "\"id\":123");
                 assertThat(message)
                         .contains("\"id\":123")
-                        .contains("\"description\":\"Important update with enough c...\"")
-                        .contains("\"tgChatIds\":[111,222]")
+                        .contains("\"description\":\"Critical update with enough content\"")
+                        .contains("\"tgChatIds\":[111]")
                         .contains("\"priority\":\"HIGH\"");
             });
+        }
+    }
+
+    @Test
+    void filteredRawUpdateIsNotPublished() {
+        sendRaw("""
+                {"id":125,"url":"https://github.com/acme/app","description":"This spam update has enough content","author":"alice","tgChatIds":[444]}
+                """);
+
+        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProperties())) {
+            consumer.subscribe(List.of(PROCESSED_TOPIC));
+
+            await().during(Duration.ofMillis(500)).atMost(Duration.ofSeconds(2)).untilAsserted(() -> assertThat(
+                            pollMessages(consumer))
+                    .noneMatch(message -> message.contains("\"id\":125")));
         }
     }
 
@@ -76,20 +95,30 @@ class RawLinkUpdateKafkaIntegrationTest {
 
             await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
                 String message = pollMessageContaining(consumer, "\"id\":124");
-                assertThat(message).contains("\"id\":124").contains("\"tgChatIds\":[333]");
+                assertThat(message)
+                        .contains("\"id\":124")
+                        .contains("\"tgChatIds\":[333]")
+                        .contains("\"priority\":\"MEDIUM\"");
             });
         }
     }
 
     private static String pollMessageContaining(KafkaConsumer<String, String> consumer, String marker) {
+        List<String> messages = pollMessages(consumer);
+        assertThat(messages).isNotEmpty();
+        return messages.stream()
+                .filter(message -> message.contains(marker))
+                .findFirst()
+                .orElse(messages.getFirst());
+    }
+
+    private static List<String> pollMessages(KafkaConsumer<String, String> consumer) {
         ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
-        assertThat(records).isNotEmpty();
-        for (var record : records) {
-            if (record.value().contains(marker)) {
-                return record.value();
-            }
+        List<String> messages = new ArrayList<>();
+        for (var record : records.records(PROCESSED_TOPIC)) {
+            messages.add(record.value());
         }
-        return records.iterator().next().value();
+        return messages;
     }
 
     private static Properties consumerProperties() {
