@@ -38,7 +38,7 @@ class KafkaLinkUpdateSenderTest {
                 JsonSerializer.class,
                 JsonSerializer.ADD_TYPE_INFO_HEADERS,
                 false)));
-        KafkaLinkUpdateSender sender = new KafkaLinkUpdateSender(template, TOPIC);
+        KafkaLinkUpdateSender sender = new KafkaLinkUpdateSender(new KafkaLinkUpdatePublisher(template, TOPIC));
 
         sender.send(new LinkUpdate(1L, "https://github.com/acme/app", "Kafka update", List.of(123L)));
 
