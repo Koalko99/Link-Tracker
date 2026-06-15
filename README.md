@@ -6,7 +6,7 @@
 
 - `bot` - Telegram-бот, HTTP/gRPC endpoint и Kafka consumer для получения уведомлений.
 - `scrapper` - сервис подписок, хранения ссылок, кэширования списка ссылок и периодического опроса GitHub/StackOverflow.
-- `ai-agent` - отдельный сервис из шаблона проекта.
+- `ai-agent` - Kafka-сервис между Scrapper и Bot: фильтрует raw-обновления и суммаризирует длинные описания.
 
 ## Требования
 
@@ -25,9 +25,14 @@ SCRAPPER_DB_USERNAME=postgres
 SCRAPPER_DB_PASSWORD=postgres
 APP_ACCESS_TYPE=SQL
 APP_NOTIFICATION_TRANSPORT=KAFKA
-APP_KAFKA_UPDATES_TOPIC=link-updates
-APP_KAFKA_DLQ_TOPIC=link-updates-dlq
+APP_KAFKA_RAW_UPDATES_TOPIC=link.raw-updates
+APP_KAFKA_PROCESSED_UPDATES_TOPIC=link.processed-updates
+APP_KAFKA_DLQ_TOPIC=link.processed-updates-dlq
 APP_KAFKA_RETRY_ATTEMPTS=3
+AI_AGENT_STOP_WORDS=spam,ads,promo
+AI_AGENT_EXCLUDED_AUTHORS=bot-user
+AI_AGENT_MIN_LENGTH=20
+AI_AGENT_SUMMARIZATION_THRESHOLD=500
 VALKEY_NODES=localhost:6379,localhost:6380,localhost:6381
 APP_LINKS_CACHE_ENABLED=true
 APP_LINKS_CACHE_TTL=PT5M
@@ -71,8 +76,9 @@ docker compose up --build
 
 Compose поднимает один брокер Kafka в KRaft-режиме. Топики создаются сервисом `kafka-init`:
 
-- `link-updates` - основные уведомления.
-- `link-updates-dlq` - сообщения, которые не удалось обработать после повторных попыток.
+- `link.raw-updates` - raw-обновления от Scrapper.
+- `link.processed-updates` - обновления после фильтрации и суммаризации AI Agent.
+- `link.processed-updates-dlq` - сообщения, которые Bot не смог обработать после повторных попыток.
 
 Для основного топика выбрано 3 партиции и replication factor 1: локальный compose остаётся компактным, но сохраняет параллелизм обработки в рамках одного брокера. Для DLQ используется 1 партиция и replication factor 1, потому что это локальная инфраструктура разработки.
 
@@ -87,7 +93,8 @@ docker compose up postgres kafka kafka-init valkey-1 valkey-2 valkey-3 valkey-in
 ```
 
 2. Запустите `ScrapperApplication`.
-3. Запустите `BotApplication`.
+3. Запустите `AiAgentApplication`.
+4. Запустите `BotApplication`.
 
 Scrapper при старте применяет Liquibase-миграции из `migrations/changelog-master.yaml`.
 
@@ -133,16 +140,27 @@ Scrapper по расписанию обрабатывает сохранённы
 
 ## Kafka
 
-Scrapper публикует `LinkUpdate` в JSON-формате в топик `app.kafka.updates-topic`.
+Scrapper публикует raw `LinkUpdate` в JSON-формате в топик `app.kafka.raw-updates-topic`.
 
-Bot читает этот топик через `KafkaLinkUpdateListener`, валидирует сообщение и отправляет уведомление пользователю через Telegram API. Ошибки бизнес-обработки повторяются заданное количество раз, после чего сообщение отправляется в DLQ.
+AI Agent читает raw-обновления, отбрасывает сообщения по стоп-словам, исключённым авторам и минимальной длине, суммаризирует описания длиннее `ai-agent.summarization.threshold` и публикует результат в `app.kafka.processed-updates-topic`.
+
+Bot читает processed-топик через `KafkaLinkUpdateListener`, валидирует сообщение и отправляет уведомление пользователю через Telegram API. Ошибки бизнес-обработки повторяются заданное количество раз, после чего сообщение отправляется в DLQ.
 
 Настройки Bot:
 
-- `app.kafka.updates-topic` - основной топик.
+- `app.kafka.processed-updates-topic` - входной топик Bot.
 - `app.kafka.dlq-topic` - DLQ-топик.
 - `app.kafka.retry-attempts` - количество попыток обработки.
 - `app.kafka.retry-backoff` - задержка между попытками.
+
+Настройки AI Agent:
+
+- `app.kafka.raw-updates-topic` - входной топик AI Agent.
+- `app.kafka.processed-updates-topic` - выходной топик AI Agent.
+- `ai-agent.filtering.stop-words` - список стоп-слов.
+- `ai-agent.filtering.excluded-authors` - список исключённых авторов.
+- `ai-agent.filtering.min-length` - минимальная длина описания.
+- `ai-agent.summarization.threshold` - порог суммаризации-заглушки.
 
 ## Отчёт по кэшированию
 
@@ -161,7 +179,13 @@ Bot читает этот топик через `KafkaLinkUpdateListener`, ва�
 
 На Windows используйте `mvnw.cmd`.
 
-Интеграцию Scrapper -> Kafka -> Bot локально проверяет тест:
+Интеграцию raw Kafka -> AI Agent -> processed Kafka локально проверяет тест:
+
+```bash
+./mvnw -pl ai-agent -Dtest=RawLinkUpdateKafkaIntegrationTest test
+```
+
+Интеграцию processed Kafka -> Bot локально проверяет тест:
 
 ```bash
 ./mvnw -pl bot -am -Dtest=KafkaLinkUpdateIntegrationTest test

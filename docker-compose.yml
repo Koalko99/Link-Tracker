@@ -34,8 +34,8 @@ services:
       BOT_GRPC_PORT: ${BOT_GRPC_PORT:-9090}
       APP_NOTIFICATION_TRANSPORT: ${APP_NOTIFICATION_TRANSPORT:-KAFKA}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      APP_KAFKA_UPDATES_TOPIC: ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
-      APP_KAFKA_DLQ_TOPIC: ${APP_KAFKA_DLQ_TOPIC:-link-updates-dlq}
+      APP_KAFKA_PROCESSED_UPDATES_TOPIC: ${APP_KAFKA_PROCESSED_UPDATES_TOPIC:-link.processed-updates}
+      APP_KAFKA_DLQ_TOPIC: ${APP_KAFKA_DLQ_TOPIC:-link.processed-updates-dlq}
       APP_RATE_LIMITER_ENABLED: ${APP_RATE_LIMITER_ENABLED:-true}
       APP_RATE_LIMITER_LIMIT_FOR_PERIOD: ${APP_RATE_LIMITER_LIMIT_FOR_PERIOD:-60}
       APP_RATE_LIMITER_REFRESH_PERIOD: ${APP_RATE_LIMITER_REFRESH_PERIOD:-1m}
@@ -44,6 +44,8 @@ services:
       - "${BOT_GRPC_PORT:-9090}:${BOT_GRPC_PORT:-9090}"
     depends_on:
       scrapper:
+        condition: service_started
+      ai-agent:
         condition: service_started
       kafka-init:
         condition: service_completed_successfully
@@ -62,7 +64,7 @@ services:
       APP_SCHEDULER_THREADS: ${APP_SCHEDULER_THREADS:-4}
       APP_NOTIFICATION_TRANSPORT: ${APP_NOTIFICATION_TRANSPORT:-KAFKA}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      APP_KAFKA_UPDATES_TOPIC: ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
+      APP_KAFKA_RAW_UPDATES_TOPIC: ${APP_KAFKA_RAW_UPDATES_TOPIC:-link.raw-updates}
       VALKEY_NODES: valkey-1:6379,valkey-2:6379,valkey-3:6379
       APP_LINKS_CACHE_ENABLED: ${APP_LINKS_CACHE_ENABLED:-true}
       APP_LINKS_CACHE_TTL: ${APP_LINKS_CACHE_TTL:-PT5M}
@@ -99,8 +101,19 @@ services:
       <<: *app-build
       args:
         MODULE: ai-agent
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      APP_KAFKA_RAW_UPDATES_TOPIC: ${APP_KAFKA_RAW_UPDATES_TOPIC:-link.raw-updates}
+      APP_KAFKA_PROCESSED_UPDATES_TOPIC: ${APP_KAFKA_PROCESSED_UPDATES_TOPIC:-link.processed-updates}
+      AI_AGENT_STOP_WORDS: ${AI_AGENT_STOP_WORDS:-spam,ads,promo}
+      AI_AGENT_EXCLUDED_AUTHORS: ${AI_AGENT_EXCLUDED_AUTHORS:-bot-user}
+      AI_AGENT_MIN_LENGTH: ${AI_AGENT_MIN_LENGTH:-20}
+      AI_AGENT_SUMMARIZATION_THRESHOLD: ${AI_AGENT_SUMMARIZATION_THRESHOLD:-500}
     ports:
       - "8082:8082"
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
 
   postgres:
     image: postgres:17-alpine
@@ -152,10 +165,13 @@ services:
     command:
       - >
         kafka-topics --bootstrap-server kafka:9092
-        --create --if-not-exists --topic ${APP_KAFKA_UPDATES_TOPIC:-link-updates}
+        --create --if-not-exists --topic ${APP_KAFKA_RAW_UPDATES_TOPIC:-link.raw-updates}
         --partitions 3 --replication-factor 1 &&
         kafka-topics --bootstrap-server kafka:9092
-        --create --if-not-exists --topic ${APP_KAFKA_DLQ_TOPIC:-link-updates-dlq}
+        --create --if-not-exists --topic ${APP_KAFKA_PROCESSED_UPDATES_TOPIC:-link.processed-updates}
+        --partitions 3 --replication-factor 1 &&
+        kafka-topics --bootstrap-server kafka:9092
+        --create --if-not-exists --topic ${APP_KAFKA_DLQ_TOPIC:-link.processed-updates-dlq}
         --partitions 1 --replication-factor 1
 
   valkey-1:
